@@ -1,0 +1,15 @@
+# локальное: у каждого своё
+мой-набор.json
+мои-правки.md
+reels/
+check/
+материалы/
+*.aep
+*.aep.*
+*.mp4
+*.mov
+*.wav
+*.mp3
+*.m4a
+__pycache__/
+.DS_Store
