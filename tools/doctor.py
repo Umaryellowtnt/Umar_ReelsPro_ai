@@ -1,101 +1,105 @@
 #!/usr/bin/env python3
-"""doctor.py — что стоит на этом компьютере: After Effects, плагины и их версии, панели, шрифты, папка звуков.
+"""doctor.py — что стоит на компьютере, чего не хватает и что с этим сделать.
 
-  python3 tools/doctor.py                      показать и записать мой-набор.json
-  python3 tools/doctor.py --звуки "~/мои звуки"   запомнить папку звуков
-
-Только читает компьютер. Наружу ничего не отправляет. мой-набор.json остаётся локально (он в .gitignore).
-Повторный запуск не стирает разделы «анимации», «шрифты», «звуки», «заметки»: их заполняют ИИ и человек.
+  python3 tools/doctor.py          проверить всё (ничего не меняет)
+  python3 tools/doctor.py --test   ещё и нажать каждую кнопку UmarbekScript во временной композиции
+✓ есть, ! можно работать, но хуже, ✗ без этого не начать. Итог пишет в my-setup.json (в git не попадает).
 """
-import glob, json, os, platform, re, struct, subprocess, sys
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.path.join(ROOT, "мой-набор.json")
-MAC, HOME = sys.platform == "darwin", os.path.expanduser("~")
-short = lambda p: p.replace(HOME, "~", 1) if p.startswith(HOME) else p
-# на чём система собрана и проверена. Другая версия не ошибка, а повод проверить кнопки через probe.py
-TESTED = {"After Effects": "26.2", "Reels Pro": "3.0.0", "NAS Pro": "4.0.0"}
-FONTS = {"SFProDisplay-Semibold": "субтитры и основа", "SFProDisplay-MediumItalic": "третья строка лесенки", "GoodVibesPro": "каллиграфия, 1 слово на ролик", "Templegarten": "ударное слово", "HelveticaNeue-Medium": "плашки в динамике"}
-# роли, которые просят сцены, и чем их нажимает каждая известная панель
-CALLS = {"Reels Pro": {n: "applyAnimation('%s',{dur},'{mode}')" % n for n in ("word_up", "word_down", "word_left", "word_right", "character_up", "character_down", "character_left", "character_right", "one_by_one", "fade_on", "scale_bounce")}}
+import glob, os, platform, re, shutil, sys
+import rm
 
-def kind(name, bid):
-    s = (name + " " + bid).lower()
-    if "reelspro" in s.replace(" ", ""): return "Reels Pro"
-    if "nasproease" in s: return "NAS Pro"
-    return None
+SF = "https://developer.apple.com/fonts/"
+PY = "https://www.python.org/downloads/release/python-31317/"                        # последний 3.13 с готовым установщиком: для более новых ещё нет части пакетов
+OUT, BAD = {}, []
 
-def cep():
-    dirs = ["/Library/Application Support/Adobe/CEP/extensions", HOME + "/Library/Application Support/Adobe/CEP/extensions"] if MAC else \
-           [os.path.join(os.environ.get(v, ""), "Adobe", "CEP", "extensions") for v in ("CommonProgramFiles(x86)", "CommonProgramFiles", "APPDATA")]
-    out = []
-    for d in dirs:
-        for m in sorted(glob.glob(os.path.join(d, "*", "CSXS", "manifest.xml"))):
-            t = open(m, encoding="utf-8", errors="replace").read(); e = os.path.dirname(os.path.dirname(m))
-            g = lambda k: (re.search(k + r'\s*=\s*"([^"]*)"', t) or [None, ""])[1]
-            hosts = re.findall(r'<Host\s+Name="(\w+)"', t); bid = g("ExtensionBundleId")
-            if hosts and not {"AEFT", "PPRO"} & set(hosts) or bid.startswith("com.adobe."): continue
-            js = sorted(j for r, ds, fs in os.walk(e) if "node_modules" not in r for j in (os.path.join(r, f) for f in fs) if j.endswith((".jsx", ".jsxbin")))
-            out.append(dict(имя=g("ExtensionBundleName") or os.path.basename(e), версия=g("ExtensionBundleVersion"), программы=hosts, вид=kind(g("ExtensionBundleName"), bid),
-                            папка=short(e), читаемые_скрипты=[short(j) for j in js if j.endswith(".jsx")][:20], закрытые_скрипты=len([j for j in js if j.endswith(".jsxbin")])))
-    return out
 
-def aes():
-    out = []
-    for a in sorted(glob.glob("/Applications/Adobe After Effects *") if MAC else glob.glob(r"C:\Program Files\Adobe\Adobe After Effects *")):
-        app = os.path.join(a, os.path.basename(a) + ".app") if MAC else os.path.join(a, "Support Files"); v = None
-        if MAC and os.path.exists(app):
-            v = subprocess.run(["defaults", "read", app + "/Contents/Info", "CFBundleShortVersionString"], capture_output=True, text=True).stdout.strip() or None
-        if not os.path.exists(app): continue
-        base = a if MAC else app; ls = lambda p: sorted(f for f in os.listdir(p) if not f.startswith((".", "(", "About"))) if os.path.isdir(p) else []
-        out.append(dict(имя=os.path.basename(a), версия=v, панели=ls(os.path.join(base, "Scripts", "ScriptUI Panels")), плагины=[p for p in ls(os.path.join(base, "Plug-ins")) if p not in ("Effects", "Extensions", "Format", "Keyframe", "Cineware by Maxon")]))
-    return out
+def say(ok, text, fix=None):
+    print("%s %s" % ({True: "✓", False: "✗", None: "!"}[ok], text))
+    if fix: print("    → " + fix.replace("\n", "\n      "))
+    if ok is False: BAD.append(text)
+    return ok
 
-def psnames(path):  # PostScript-имена из таблицы name, без сторонних библиотек
-    out = []
-    try:
-        with open(path, "rb") as f:
-            h = f.read(12); offs = [0]
-            if h[:4] == b"ttcf": n = struct.unpack(">I", h[8:12])[0]; offs = struct.unpack(">%dI" % n, f.read(4 * n))
-            for o in offs:
-                f.seek(o + 4); n = struct.unpack(">H", f.read(2))[0]; f.seek(o + 12); T = f.read(16 * n)
-                for i in range(n):
-                    if T[16 * i:16 * i + 4] == b"name":
-                        s, z = struct.unpack(">II", T[16 * i + 8:16 * i + 16]); f.seek(s); b = f.read(z); c, so = struct.unpack(">HH", b[2:6])
-                        for k in range(c):
-                            p, e, l, nid, ln, of = struct.unpack(">6H", b[6 + 12 * k:18 + 12 * k])
-                            if nid == 6: out.append(b[so + of:so + of + ln].decode("utf-16-be" if p in (0, 3) else "latin-1", "replace"))
-    except Exception: pass
-    return out
 
-def fonts():
-    ds = ["/Library/Fonts", "/System/Library/Fonts", HOME + "/Library/Fonts"] if MAC else [r"C:\Windows\Fonts", os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "Windows", "Fonts")]
-    return {n for d in ds for r, _, fs in os.walk(d) for f in fs if f.lower().endswith((".ttf", ".otf", ".ttc")) for n in psnames(os.path.join(r, f))}
+def apps():
+    """установленные After Effects: [(версия-год, путь)]"""
+    if rm.WIN: L = glob.glob(r"C:\Program Files\Adobe\Adobe After Effects *\Support Files\AfterFX.exe")
+    else: L = glob.glob("/Applications/Adobe After Effects */Adobe After Effects *.app")
+    return sorted((m.group(1), p) for m, p in ((re.search(r"After Effects (?:CC )?(\d{4})(?:\.app$|[\\/])", p if rm.WIN else os.path.basename(p)), p) for p in L) if m)
 
-def main(a):
-    old = json.load(open(OUT, encoding="utf-8")) if os.path.exists(OUT) else {}
-    E, F, X = cep(), fonts(), aes(); W = []
-    known = {e["вид"]: e for e in E if e["вид"]}
-    miss = {n: w for n, w in FONTS.items() if n not in F}
-    print("Система: %s %s, Python %s" % (platform.system(), platform.mac_ver()[0] or platform.release(), platform.python_version()))
-    print("\nAfter Effects:"); [print("  %s — %s" % (x["имя"], x["версия"] or "остатки папки, сама программа не найдена")) for x in X] or print("  НЕ НАЙДЕН")
-    print("\nПанели, на которых построен стиль:")
-    for k in ("Reels Pro", "NAS Pro"):
-        e = known.get(k); t = TESTED[k]
-        print("  %-10s %s" % (k, "нет: анимации сделает After Effects сам" if not e else e["версия"] + (" — та же, что в эталоне" if e["версия"] == t else " — ДРУГАЯ (эталон %s): проверить кнопки, tools/probe.py" % t)))
-    rest = [e for e in E if not e["вид"]]
-    if rest: print("\nДругие панели:"); [print("  %s %s%s" % (e["имя"], e["версия"], "" if e["читаемые_скрипты"] else "  (код закрыт)")) for e in rest]
-    for x in X:
-        if x["панели"] or x["плагины"]: print("\n%s\n  скрипты: %s\n  плагины: %s" % (x["имя"], ", ".join(x["панели"]) or "нет", ", ".join(x["плагины"]) or "нет"))
-    print("\nШрифты стиля:"); [print("  %-28s %s — %s" % (n, "НЕТ" if n in miss else "есть", w)) for n, w in FONTS.items()]
-    if miss: print("  Чего нет, искать в Adobe Fonts (их этот список не видит) или подобрать замену: раздел «шрифты» в мой-набор.json")
-    if not X: W.append("нет After Effects")
-    calls = dict(CALLS["Reels Pro"]) if "Reels Pro" in known else {}
-    hosts = [h for k in ("Reels Pro", "NAS Pro") if k in known for h in known[k]["читаемые_скрипты"] if h.endswith(("host/host.jsx", "host\\host.jsx", "naspro_text.jsx"))]
-    if "Reels Pro" in known and not any("host.jsx" in h for h in hosts): calls = {}
-    new = dict(old, система=platform.platform(), after_effects=X, панели_CEP=E, нет_шрифтов=sorted(miss), эталон=TESTED)
-    new["подключить"] = old.get("подключить") or hosts; new["анимации"] = old.get("анимации") or calls
-    new.setdefault("шрифты", {}); new.setdefault("заметки", []); new.setdefault("звуки", "")
-    if "--звуки" in a: new["звуки"] = a[a.index("--звуки") + 1]
-    json.dump(new, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    print("\nЗаписано: мой-набор.json · анимаций через плагин: %d, остальное — средствами After Effects" % len(new["анимации"]))
 
-if __name__ == "__main__": main(sys.argv[1:])
+def panels(year):
+    """панели и расширения, которые стоят у человека: имена, без чтения содержимого"""
+    if rm.WIN:
+        A = [r"C:\Program Files\Adobe\Adobe After Effects %s\Support Files\Scripts\ScriptUI Panels" % year] + glob.glob(os.path.expandvars(r"%APPDATA%\Adobe\After Effects\*\Scripts\ScriptUI Panels")); C = [os.path.expandvars(r"%APPDATA%\Adobe\CEP\extensions"), r"C:\Program Files (x86)\Common Files\Adobe\CEP\extensions"]
+    else:
+        A = ["/Applications/Adobe After Effects %s/Scripts/ScriptUI Panels" % year] + glob.glob(os.path.expanduser("~/Library/Preferences/Adobe/After Effects/*/Scripts/ScriptUI Panels")); C = [os.path.expanduser("~/Library/Application Support/Adobe/CEP/extensions"), "/Library/Application Support/Adobe/CEP/extensions"]
+    own = {"Create Nulls From Paths.jsx", "VR Comp Editor.jsx"}
+    S = sorted({f for d in A if os.path.isdir(d) for f in os.listdir(d) if f.lower().endswith((".jsx", ".jsxbin")) and f not in own}); X = sorted({f for d in C if os.path.isdir(d) for f in os.listdir(d) if not f.startswith((".", "com.adobe", "CC_LIBRARIES"))})
+    return S, X
+
+
+def python_ok(v):
+    """для каких версий Python есть все пакеты; на Mac с процессором Intel — до 3.13"""
+    return (3, 9) <= tuple(v[:2]) <= (3, 13 if rm.MAC and platform.machine() == "x86_64" else 14)
+
+
+def python_side():
+    v = sys.version_info; say(v >= (3, 9), "Python %d.%d" % v[:2], None if v >= (3, 9) else "поставь Python 3.13: " + PY)
+    miss = []
+    for m, n in (("numpy", "numpy"), ("PIL", "Pillow"), ("imageio_ffmpeg", "imageio-ffmpeg"), ("faster_whisper", "faster-whisper")):
+        try: __import__(m)
+        except Exception: miss.append(n)
+    hard = [m for m in miss if m in ("numpy", "Pillow")]
+    if miss: say(False if hard else None, "нет пакетов Python: " + ", ".join(miss), "python3 tools/install.py   (поставит в папку .venv внутри репозитория, систему не трогает)" + ("" if python_ok(v) else ". Для Python %d.%d пакеты есть не все: install.py поищет подходящий, а не найдёт — поставь рядом 3.13: %s" % (v[0], v[1], PY)))
+    else: say(True, "пакеты Python на месте: кадры, звук, распознавание речи")
+    ok = "imageio-ffmpeg" not in miss or shutil.which("ffmpeg"); say(bool(ok), "ffmpeg " + ("есть" if ok else "нет"), None if ok else "python3 tools/install.py")
+    free = shutil.disk_usage(rm.ROOT).free / 1e9; say(True if free > 15 else None if free > 5 else False, "свободно на диске %.0f ГБ" % free, None if free > 15 else "After Effects пишет кэш кадров на диск и может съесть десятки гигабайт. Освободи место или уменьши кэш: Settings → Media & Disk Cache")
+    OUT.update(python="%d.%d" % v[:2], missing=miss, free_gb=round(free))
+
+
+ASK = r"""(function(){ var o = { ae: app.version, lang: app.isoLanguage, project: app.project.file ? app.project.file.fsName : null, unsaved: app.project.dirty, comp: app.project.activeItem ? app.project.activeItem.name : null,
+  write: app.preferences.getPrefAsLong("Main Pref Section", "Pref_SCRIPTING_FILE_NETWORK_SECURITY") == 1, fx: [], fonts: {}, umarbek: null }, i, e, f;
+  for (i = 0; i < app.effects.length; i++) { e = app.effects[i]; if (e.category && !/^(ADBE|CC |CS |APC|CINEMA|Keylight|SYNTHAP|EXtractoR|ISL|mocha|VISINF)/.test(e.matchName) && !/^(CC |VR |Cryptomatte|IDentifier|EXtractoR)/.test(e.displayName)) o.fx.push(e.displayName); }
+  %s
+  RM.F = { main: null, script: null }; try { RM.fonts({}); o.fonts.main = RM.F.main.id; o.fonts.script = RM.F.script ? RM.F.script.ps : null; } catch (x) { o.fonts.error = String(x); }
+  try { RM.umarbek(); o.umarbek = true; } catch (x2) { o.umarbek = String(x2.message || x2); }
+  return o; })();"""
+
+TEST = r"""(function(){ %s
+  var was = app.project.activeItem, c = app.project.items.addComp("RM · проверка", 1080, 1920, 1, 4, 30), i, l, bad = [], good = [], b, f; c.openInViewer(); RM.init(c, { root: %s });
+  for (i = 0; i < RM.BUTTONS.length; i++) { b = RM.BUTTONS[i]; if (b === "fade on") continue; l = RM.text("проверка слов", { font: "Semibold", size: 80, x: 540, y: 200 + i * 130, from: 0.2, to: 4 }); try { if (!/bounce/.test(b)) RM.press(l, b, 0.6, "out"); RM.press(l, b, 1); good.push(b); } catch (e) { bad.push(b + ": " + (e.message || e)); } }
+  c.remove(); if (was instanceof CompItem) was.openInViewer(); return { good: good, bad: bad }; })();"""
+
+
+def ae_side(test):
+    import ae
+    A = apps(); OUT["installed"] = [a for a, _ in A]
+    if not A: return say(False, "After Effects не найден", "поставь через Creative Cloud. Нужна версия 2024 или новее")
+    say(True, "установлен After Effects: " + ", ".join(a for a, _ in A))
+    if not rm.WIN:
+        P = ae.pids()
+        if not P: return say(False, "After Effects закрыт", "открой After Effects и проект, потом запусти проверку ещё раз")
+        if len(P) > 1 and not os.environ.get("AE_PID"): return say(False, "открыто несколько After Effects: %s" % ", ".join(str(p) for p, _ in P), "закрой лишний и повтори")
+    r = ae.run_code(ASK.replace("%s", ae.LIB), timeout=120)
+    if not r.get("ok"): return say(False, "After Effects не выполняет команды: %s" % r.get("error"), "включи Settings → Scripting & Expressions → Allow Scripts to Write Files and Access Network")
+    o = r["result"]; OUT.update(ae=o["ae"], lang=o["lang"], fonts=o["fonts"], effects_3rd=o["fx"]); v = tuple(int(x) for x in re.findall(r"\d+", o["ae"])[:2])
+    say(True if v >= (24, 3) else None if v >= (22, 0) else False, "запущен After Effects %s, команды проходят" % o["ae"], None if v >= (24, 3) else "до версии 24.3 пробелы между словами будут чуть уже, чем на образце. Обнови через Creative Cloud, если можно")
+    say(bool(o["write"]), "скриптам %s писать файлы" % ("разрешено" if o["write"] else "запрещено"), None if o["write"] else "Settings → Scripting & Expressions → включи Allow Scripts to Write Files and Access Network")
+    say(o["umarbek"] is True, "UmarbekScript %s" % ("отвечает, все 12 кнопок на месте" if o["umarbek"] is True else "не работает: %s" % o["umarbek"]), None if o["umarbek"] is True else "python3 tools/install.py, потом перезапусти After Effects")
+    m, s = o["fonts"].get("main"), o["fonts"].get("script")
+    if not m: say(False, "нет ни одного подходящего шрифта", "python3 tools/install.py поставит похожий Inter Display. Точно как на образце: SF Pro, %s" % SF)
+    else: say(True if m == "SF Pro Display" else None, "основной шрифт: " + m, None if m == "SF Pro Display" else ("точно как на образце будет с SF Pro: скачай %s, открой, поставь, перезапусти After Effects" % SF if rm.MAC else "SF Pro Apple раздаёт только для Mac. На Windows лучшая замена — Inter Display: python3 tools/install.py") if m != "Inter Display" or rm.MAC else None)
+    say(True if s else None, "рукописный шрифт: " + (s or "нет, слово встанет курсивом основного"), None if s else "python3 tools/install.py поставит его из репозитория (install/fonts, бесплатный, с русскими буквами)")
+    S, X = panels(A[-1][0]); inst = any(f.lower().startswith("umarbekscript") for f in S); OUT.update(panels=S, extensions=X, umarbek=o["umarbek"] is True, umarbek_panel=inst)
+    say(True if inst else None, "панель UmarbekScript %s в меню Window" % ("есть" if inst else "не стоит"), None if inst else "python3 tools/install.py   (нейронке хватает файла из репозитория, панель нужна, чтобы нажимать руками)")
+    print("  другие панели: %s\n  сторонние эффекты: %s" % (", ".join(x for x in S + X if not x.lower().startswith(("umarbekscript", "reels montage"))) or "нет", ", ".join(o["fx"][:30]) or "нет"))
+    print("  проект: %s%s, открыта композиция: %s" % (o["project"] or "ни разу не сохранён", ", есть несохранённое" if o["unsaved"] else "", o["comp"] or "нет"))
+    if test and o["umarbek"] is True:
+        t = ae.js(TEST.replace("%s", ae.LIB, 1).replace("%s", ae.jstr(rm.ROOT), 1), timeout=300); say(not t["bad"], "проба кнопок: работают %d из %d" % (len(t["good"]), len(t["good"]) + len(t["bad"])), "\n".join(t["bad"]) or None)
+
+
+if __name__ == "__main__":
+    if "-h" in sys.argv or "--help" in sys.argv: print(__doc__); sys.exit()
+    print("%s %s\n" % ("macOS" if rm.MAC else platform.system(), platform.mac_ver()[0] or platform.release())); OUT["os"] = "%s %s" % (platform.system(), platform.release())
+    python_side(); ae_side("--test" in sys.argv); OUT["ready"] = not BAD; rm.save(os.path.join(rm.ROOT, "my-setup.json"), OUT)
+    print("\n" + ("Можно работать. Дальше: python3 tools/scan.py" if not BAD else "Пока нельзя: исправь %d ✗ сверху и запусти ещё раз" % len(BAD))); sys.exit(0 if not BAD else 1)

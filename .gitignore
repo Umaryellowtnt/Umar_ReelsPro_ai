@@ -1,15 +1,29 @@
-# локальное: у каждого своё
+# своё у каждого: в общий репозиторий не попадает
+my-setup.json
+my-notes.md
+my-study.json
+scan.json
+effect-check/
+reels/
+references/my/
+ae/my-effects.jsx
+effects/my-effects.json
+effects/MY-CATALOG.md
+.venv/
 мой-набор.json
 мои-правки.md
-reels/
 check/
 материалы/
-*.aep
-*.aep.*
+# тяжёлое и рабочее
 *.mp4
 *.mov
 *.wav
 *.mp3
 *.m4a
+*.aep
+*.aep.*
+!references/*.mp4
+!examples/**/*.mp4
+!project/*.aep
 __pycache__/
 .DS_Store

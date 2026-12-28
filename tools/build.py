@@ -1,114 +1,164 @@
 #!/usr/bin/env python3
-"""build.py — сборка рилса по сценам в открытом AE.
+"""build.py — проверить план, собрать его в After Effects, снять кадры и поставить рядом с образцом.
 
-  python3 tools/build.py reels/01 01 02      пересобрать сцены 01 и 02 (чистит только свои слои этих сцен)
-  python3 tools/build.py reels/01 all        пересобрать всё
-  python3 tools/build.py reels/01 --frames 0.3 0.8 1.7   кадры для проверки → папка из REELS_FRAMES
-  python3 tools/build.py reels/01 --save     сохранить проект
-  python3 tools/build.py reels/01 --reopen   сохранить и открыть заново (перед рендером и когда сборка стала медленной)
-
-В папке рилса лежат reel.json (проект, композиция) и scenes/NN_*.jsx.
-В сцене доступны M, T, c (композиция) и TRK.имя — сглаженный трекинг из track/имя.json.
-common.jsx (если есть) выполняется перед сценами: материалы из reel.json → materials доступны как MAT.
+  python3 tools/build.py имя              весь ролик
+  python3 tools/build.py имя --only s03   только эти сцены (через запятую)
+Результат: reels/имя/check/s03.jpg — сверху образец из references/, снизу то, что собралось; check/sheet.jpg — весь ролик.
+Слои человека не трогаются: сборка ставит и убирает только свои (они называются «RM · …»).
 """
-import glob, json, os, sys, time
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
-sys.path.insert(0, HERE)
-import ae
-SET = os.path.join(ROOT, "мой-набор.json")   # что стоит на этом компьютере: пишет doctor.py, анимации дополняет ИИ после probe.py
+import json, os, shutil, sys
+import rm, ae, check, plans, resolve
 
-def myset():
-    if not os.path.exists(SET): sys.exit("Нет мой-набор.json. Сначала: python3 tools/doctor.py")
-    return json.load(open(SET, encoding="utf-8"))
+W = 460
 
-def esc(s):  # кириллица в JSX — только \uXXXX
-    return "".join(c if ord(c) < 128 else "".join("\\u%04x" % u for u in
-        ([ord(c)] if ord(c) < 65536 else [0xD800 + ((ord(c) - 65536) >> 10), 0xDC00 + ((ord(c) - 65536) & 1023)])) for c in s)
 
-def smooth(rows, n=7):
+def moments(s):
+    """четыре кадра сцены: появление, середина, последнее слово, итог"""
+    a, b = s["from"], s["to"]; h = sorted(x for x in (s.get("hits") or [a]) if isinstance(x, (int, float))) or [a]
+    e = b - (0.75 if s["fx"] == "around" and b - a > 2.6 else min(0.12, (b - a) * 0.08))           # around к концу уже уходит
+    q = [h[0] - 0.05, (h[0] + h[-1]) / 2 + 0.15, h[-1] + 0.12, e] if len(h) > 1 else [h[0] + 0.02, h[0] + 0.3, (h[0] + e) / 2 + 0.2, e]
+    if s["fx"] == "around" and b - a > 3.4: q = [a + 0.6, a + 1.3, a + (b - a) * 0.58, b - 0.45]
+    if s["fx"] == "flash" and len(h) > 3: q = [h[0] + 0.1, h[1] + 0.1, h[2] + 0.1, h[-1] + 0.1]
     out = []
-    for i, r in enumerate(rows):
-        a, b = max(0, i - n // 2), min(len(rows), i + n // 2 + 1)
-        w = [n // 2 + 1 - abs(j - i) for j in range(a, b)]; s = float(sum(w))
-        out.append([r[0]] + [round(sum(w[j - a] * rows[j][k] for j in range(a, b)) / s, 2) for k in (1, 2)])
+    for t in q:
+        t = max(a + 0.02, min(e, t)); out.append(max(t, out[-1] + 0.02) if out else t)
+    return [min(b - 0.02, t) for t in out]
+
+
+BASE = {"ladder": 1112, "rule": 1219, "number": 1222, "shout": 1222, "spaced": 985, "repeat": 1000, "plate": 1420, "hook": 1130, "pills": 1150, "brackets": 1080, "stairs": 1100, "double": 1070, "pair": 1050, "giant": 1100, "subs": 1062,
+        "duo": 1130, "badge": 1090, "list": 1190, "say": 1120, "chain": 1180, "bubble": 1260, "person": 1290, "compare": 1290}
+
+
+def emoji(ch, d):
+    """значок-эмодзи картинкой: After Effects рисует эмодзи одноцветными, поэтому берём их из системного шрифта"""
+    from PIL import Image, ImageDraw, ImageFont
+    out = os.path.join(d, "emoji", "-".join("%x" % ord(c) for c in ch if ord(c) != 0xFE0F) + ".png")
+    if os.path.exists(out): return out
+    f = "/System/Library/Fonts/Apple Color Emoji.ttc" if rm.MAC else r"C:\Windows\Fonts\seguiemj.ttf"
+    try: F = ImageFont.truetype(f, 160)
+    except Exception: rm.die("нет системного шрифта эмодзи (%s): убери emoji из плана" % f)
+    im = Image.new("RGBA", (320, 320), (0, 0, 0, 0)); ImageDraw.Draw(im).text((60, 60), ch.replace("\ufe0f", ""), font=F, embedded_color=True); b = im.getbbox()
+    if not b: rm.die("в системном шрифте нет значка «%s», возьми другой" % ch)
+    im = im.crop(b); n = max(im.size); o = Image.new("RGBA", (n, n), (0, 0, 0, 0)); o.paste(im, ((n - im.width) // 2, (n - im.height) // 2)); os.makedirs(os.path.dirname(out), exist_ok=True); o.save(out); return out
+
+
+def ready(S, d):
+    """сцены с картинками значков: то, что уходит в After Effects"""
+    out = []
+    for s in S:
+        s = dict(s)
+        if s.get("emoji"): s["emojiFile"] = emoji(s["emoji"], d)
+        if s.get("icons"): s["iconFiles"] = [emoji(x, d) if not rm.NORM(x) else None for x in map(str, s["icons"])]
+        out.append(s)
     return out
 
-def tracks(d):
-    o = {}
-    for f in sorted(glob.glob(os.path.join(d, "track", "*.json"))):
-        j = json.load(open(f)); o[os.path.basename(f)[:-5]] = smooth(j["rows"] if isinstance(j, dict) else j)
-    return o
 
-def head(cfg):
-    guard = """(function(){ var f = app.project.file ? app.project.file.fsName : ""; if (f !== %s) throw new Error("открыт другой проект: " + f); })();
-var c = null; (function(){ for (var i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof CompItem && it.id === %d) c = it; } if (!c) throw new Error("нет композиции"); })();
-""" % (json.dumps(cfg["project"], ensure_ascii=False), cfg["comp"])
-    return guard
+def crop_of(s, c, moved=0, area=None):
+    """какой кусок кадра сравнивать: тот же, что на образце, со сдвигом, если сцену подвинули или слова шире, чем там"""
+    x0, y0, x1, y1 = c.get("crop") or [0, 0, 1080, 1920]; dx = s.get("x", 540) - c.get("example", {}).get("x", 540); dy = s["y"] - BASE[s["fx"]] if s.get("y") and s["fx"] in BASE else moved
+    w, h = x1 - x0, y1 - y0; x0 = max(0, min(1080 - w, x0 + dx)); y0 = max(0, min(1920 - h, y0 + dy))
+    if area:                                                                          # слова не режем краем картинки
+        if area[0] < x0 + 8 or area[2] > x0 + w - 8: x0 = max(0, min(1080 - w, (area[0] + area[2]) / 2 - w / 2))
+        if area[3] - area[1] <= h - 56: y0 = max(0, min(1920 - h, max(area[3] + 8 - h, min(y0, area[1] - 48))))     # сверху ещё подпись кадра
+    return x0, y0, x0 + w, y0 + h
 
-def run(code, timeout=600):
-    r = ae.run_code(esc(code), timeout=timeout)
-    if not r.get("ok"):
-        sys.exit("Ошибка AE: %s (строка %s)" % (r.get("error"), r.get("line")))
-    return r["result"]
+
+def sheet(s, pics, out, other=None, moved=0, area=None):
+    """сверху полоска образца, снизу наши кадры. other = (чужой ролик, четыре секунды, левый верхний угол куска или None) — сравнить с ним, а не с нашим образцом"""
+    from PIL import Image
+    c = rm.catalog()[s["fx"]]; x0, y0, x1, y1 = crop_of(s, c, moved, area); w = W if (x1 - x0) >= (y1 - y0) else 300; row = []
+    for p in pics:
+        m = Image.open(p).convert("RGB"); k = min(m.width / 1080, m.height / 1920); ox, oy = (m.width - 1080 * k) / 2, (m.height - 1920 * k) / 2
+        m = m.crop([int(v) for v in (ox + x0 * k, oy + y0 * k, ox + x1 * k, oy + y1 * k)]); row.append(m.resize((w, int(w * m.height / m.width)), Image.LANCZOS))
+    h = row[0].height; ref = rm.strip_of(s["fx"]); R = Image.open(ref).convert("RGB") if ref else None
+    if other:                                                                        # такой же по размеру кусок кадра из чужого ролика
+        rx, ry = other[2] or (x0, y0)
+        R = Image.new("RGB", (4 * (w + 4), h), (60, 0, 60))
+        for i, m in enumerate(rm.grab(other[0], other[1], 1080)):
+            if m is None: rm.die("в ролике %s нет секунды %.2f" % (other[0], other[1][i]))
+            k = min(m.width / 1080, m.height / 1920); ox, oy = (m.width - 1080 * k) / 2, (m.height - 1920 * k) / 2
+            R.paste(rm.label(m.crop([int(v) for v in (ox + rx * k, oy + ry * k, ox + (rx + x1 - x0) * k, oy + (ry + y1 - y0) * k)]).resize((w, h), Image.LANCZOS), "образец %.2f" % other[1][i]), (i * (w + 4), 0))
+    if R: R = R.resize((4 * (w + 4), int(R.height * 4 * (w + 4) / R.width)), Image.LANCZOS)
+    o = Image.new("RGB", (4 * (w + 4), h + (R.height + 6 if R else 0)), (60, 0, 60))
+    if R: o.paste(R, (0, 0))
+    for i, m in enumerate(row):
+        rm.label(m, "%s · наш кадр %d" % (s["id"], i + 1)); o.paste(m, (i * (w + 4), R.height + 6 if R else 0))
+    o.save(out, quality=88); return out
+
+
+PLATES = {"pills", "plate", "compare", "bubble", "double", "person", "subs", "around"}         # у них своя подложка или своё место: свет под буквами не важен
+
+
+def eyes(d, R, S, built, shade=()):
+    """то, что глазом легко пропустить: слова на лице, белые буквы на светлом"""
+    by, out = {s["id"]: s for s in S}, []
+    for q in built:
+        s, A = by.get(q["id"]), q.get("area")
+        if not s or not A or resolve.full(s) or s.get("insert") or s["fx"] in ("around", "insert", "bubble"): continue
+        f = resolve.face(R, s["from"], s["to"])
+        if q.get("moved"): print("· %s %s: сдвинул на %+d, чтобы не закрывать лицо" % (s["id"], s["fx"], q["moved"]))
+        if f and A[1] < f[1] + f[3] - 12 and A[3] > f[1] + 12 and A[0] < f[0] + f[2] - 12 and A[2] > f[0] + 12: out.append("%s %s: слова лежат на лице. Подбородок на %d, верх слов на %d: поставь \"y\" на %d больше или сделай слова короче" % (s["id"], s["fx"], f[1] + f[3], A[1], f[1] + f[3] + 48 - A[1]))
+        v = None if s["fx"] in PLATES or s.get("look") == "dim" or s.get("kind") in ("plates",) else plans.light(d, R, (s["from"] + s["to"]) / 2, A)
+        if v: v *= 1 - next((x["a"] for x in shade if x["from"] <= s["from"] + 0.02 and s["to"] <= x["to"] + 0.02), 0)
+        if v and v > 125: out.append("%s %s: под словами светлая съёмка (%d из 255), белые буквы потеряются. Добавь \"look\": \"dim\" или подвинь по y" % (s["id"], s["fx"], v))
+    return out
+
+
+def overview(comp, P, cd):
+    """весь ролик: по одному-три кадра на план"""
+    from PIL import Image
+    ts = []
+    for a, b in P: ts += [a + (b - a) * q for q in ((0.55,) if b - a < 1.6 else (0.3, 0.8) if b - a < 4 else (0.2, 0.5, 0.85))]
+    ps = ae.shots(comp, [(t, os.path.join(cd, "tmp", "o_%07.2f.png" % t)) for t in ts], 2); n, w, ims = 8, 226, []
+    for t, p in zip(ts, ps):
+        m = Image.open(p).convert("RGB"); ims.append(rm.label(m.resize((w, int(w * m.height / m.width)), Image.LANCZOS), "%.1f" % t))
+    h = ims[0].height; o = Image.new("RGB", (min(n, len(ims)) * (w + 4), -(-len(ims) // n) * (h + 4)), (60, 0, 60))
+    for i, m in enumerate(ims): o.paste(m, (i % n * (w + 4), i // n * (h + 4)))
+    o.save(os.path.join(cd, "sheet.jpg"), quality=86)
+
+
+def keep(cd, todo, M, only):
+    """последний кадр каждой сцены, маленький: по нему final.py проверит готовый файл"""
+    from PIL import Image
+    d = os.path.join(cd, "last")
+    if not only: shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d, exist_ok=True)
+    for s in todo: m = Image.open(M[s["id"]][-1][1]).convert("RGB"); m.resize((360, int(360 * m.height / m.width)), Image.LANCZOS).save(os.path.join(d, s["id"] + ".jpg"), quality=92)
+
 
 def main(a):
-    if len(a) < 2: sys.exit(__doc__)
-    d = os.path.abspath(a[0]); cfg = json.load(open(os.path.join(d, "reel.json"), encoding="utf-8")); a = a[1:]
-    if a[0] == "--save":
-        print(run(head(cfg) + "app.project.save(); app.project.file.fsName;")); return
-    if a[0] == "--reopen":  # перед рендером: после долгой сборки AE рисует кадры по старой истории, свежий проект рендерится верно и быстро
-        print(run(head(cfg) + "var F = app.project.file; app.beginSuppressDialogs(); try { app.project.save(); app.project.close(CloseOptions.DO_NOT_SAVE_CHANGES); app.open(F); } finally { app.endSuppressDialogs(false); }"
-                  + "c = app.project.itemByID(%d); c.openInViewer(); c.numLayers;" % cfg["comp"]), "слоёв, проект сохранён и открыт заново")
-        return
-    if a[0] == "--frames":
-        out = os.environ.get("REELS_FRAMES") or os.path.join(ae.TMP, "reels-frames"); os.makedirs(out, exist_ok=True)
-        ps = [(float(t), os.path.join(out, "o_%06d.png" % round(float(t) * 1000))) for t in a[1:]]
-        for _, p in ps:
-            if os.path.exists(p): os.remove(p)
-        rf = int(os.environ.get("REELS_RES", "3"))
-        run(head(cfg) + "c.resolutionFactor = [%d,%d];" % (rf, rf) + "".join("c.saveFrameToPng(%f, new File(%s));" % (t, json.dumps(p, ensure_ascii=False)) for t, p in ps) + "1;")
-        for _, p in ps:
-            last = -1
-            for _ in range(600):
-                z = os.path.getsize(p) if os.path.exists(p) else 0
-                if z and z == last: break
-                last = z; time.sleep(0.1)
-        run(head(cfg) + "c.resolutionFactor = [3,3]; 1;")  # вернуть обычное превью
-        print("\n".join(p for _, p in ps)); return
-    if cfg.get("locked"): sys.exit("Ролик не пересобираем: " + cfg["locked"])
-    sc = {os.path.basename(f)[:2]: f for f in sorted(glob.glob(os.path.join(d, "scenes", "*.jsx")))}
-    want = sorted(sc) if a == ["all"] else a
-    my = myset()
-    code = head(cfg) + "".join("$.evalFile(new File(%s));\n" % json.dumps(os.path.expanduser(h)) for h in my.get("подключить", []))   # скрипты плагинов
-    code += "var HOMEDIR = %s, MAT = %s;\n" % (json.dumps(os.path.expanduser("~")), json.dumps(cfg.get("materials", ""), ensure_ascii=False))
-    for f in ("base.jsx", "adapter.jsx", "reels.jsx", "props.jsx", "ui.jsx"):
-        code += open(os.path.join(ROOT, "ae", f), encoding="utf-8-sig").read() + "\n"
-    code += "A.CFG = %s;\n" % json.dumps(my.get("анимации", {}), ensure_ascii=False)
-    code += "(function(){ var F = %s, k; for (k in F) T.F[k] = F[k]; })();\n" % json.dumps(my.get("шрифты", {}))   # замены шрифтов: {"tg": "ДругойШрифт-Bold"}
-    common = os.path.join(d, "common.jsx")  # общее для всех сцен ролика: материалы, акцент, место субтитров
-    common = open(common, encoding="utf-8").read() if os.path.exists(common) else ""
-    code += """var TRK = %s, LOG = [], ERR = null;
-T.init(c); T.SET = %s;
-if (typeof _frontComp === "function") _frontComp = function () { return T.comp; };  // плагин работает с нашей композицией, даже если она не на экране
-var HIDE = app.project.items.addComp('TM build', 16, 16, 1, 1, 25); HIDE.openInViewer();  // прячем просмотр: без перерисовки 4K-кадра сборка в разы быстрее
-app.beginUndoGroup('reels');
-try {
-var SCN = %s, si; for (si = 0; si < SCN.length; si++) T.clear(SCN[si]);
-T.sort();
-%s
-""" % (json.dumps(tracks(d)), json.dumps(cfg.get("set", ""), ensure_ascii=False), json.dumps(want), common)
-    if os.environ.get("REELS_PROF"):  # сколько времени уходит на каждую функцию
-        code += """var PF = {}; (function(){ function wrap(o, k, n){ var f = o[k]; o[k] = function(){ var t = new Date().getTime(); try { return f.apply(o, arguments); } finally { var d = new Date().getTime() - t; if (!PF[n]) PF[n] = [0, 0]; PF[n][0] += d; PF[n][1]++; } }; }
-var a = ["_done","text","plug","shadow","cam","keys","nul","flt","follow","card","clip","bright","bars","shade","put","stick"], i; for (i = 0; i < a.length; i++) wrap(T, a[i], "T." + a[i]); var b = ["fx","fxp","tr"]; for (i = 0; i < b.length; i++) wrap(M, b[i], "M." + b[i]); })();
-"""
-    for n in want:
-        code += "T.scene = '%s'; $.hiresTimer;\n(function(){\n%s\n})();\nLOG.push('%s ' + Math.round($.hiresTimer / 1e5) / 10 + ' c');\n" % (n, open(sc[n], encoding="utf-8").read(), n)
-    code += """c.openInViewer(); T.pressNas();
-} catch (e) { ERR = e; }
-app.endUndoGroup(); c.openInViewer(); HIDE.remove();
-if (ERR) throw new Error("сцена " + T.scene + ": " + String(ERR.message || ERR) + " @" + ERR.line);
-LOG.push('слоёв ' + c.numLayers); LOG.push(A.LOG); if (M.LOG.length) LOG.push(M.LOG); if (typeof PF !== "undefined" && PF) LOG.push(PF); LOG;"""
-    t = time.time(); print(json.dumps(run(code), ensure_ascii=False), "%.0f с" % (time.time() - t))
+    if not a or a[0].startswith("-"): print(__doc__); return
+    d = rm.reel_dir(a[0]); name = os.path.basename(d); R = rm.load(os.path.join(d, "reel.json")); S, E, H = check.check(d); check.show(E, H)
+    if E: rm.die("план с ошибками, сборки не было. Исправь reels/%s/reel.json и повтори" % name)
+    only = [x for x in (rm.opt(a, "--only", "") or "").split(",") if x]; miss = [x for x in only if x not in [s["id"] for s in S]]
+    if miss: rm.die("нет сцен: %s. Есть: %s" % (", ".join(miss), ", ".join(s["id"] for s in S)))
+    plan = {"comp": R["comp"], "root": rm.ROOT, "dir": d, "fonts": R.get("fonts"), "scenes": ready(S, d), "clear": not only, "entry": bool(R.get("entry"))}; f = resolve.face(R, 0, 1)
+    if f: plan["entryAt"] = [f[0] + f[2] / 2.0, f[1] + f[3] / 2.0]
+    plan["shade"] = plans.shade(d, R)
+    if plan["shade"]: print("· съёмка светлая: кладу мягкую тень под текст, %d%%. Не нравится — \"shade\": false в reel.json" % round(100 * plan["shade"][0]["a"]))
+    ae.alive(); r = ae.js("(function(){ %s return RM.build(%s, %s); })();" % (ae.LIB, json.dumps(plan, ensure_ascii=False), json.dumps(only) if only else "null"))
+    print("собрано сцен: %d за %.0f с, шрифт %s, рукописный %s" % (len(r["scenes"]), r["ms"] / 1000.0, r["font"], r["script"] or "нет, вместо него курсив"))
+    r["audit"] += eyes(d, R, S, r["scenes"], plan["shade"])
+    for x in r["audit"]: print("! " + x)
+    cd = os.path.join(d, "check"); tmp = os.path.join(cd, "tmp"); shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
+    todo = [s for s in S if (s["id"] in only if only else not s.get("auto"))]; auto = [s for s in S if s.get("auto")] if not only else []
+    if auto: todo.append(max(auto, key=lambda s: s["to"] - s["from"]))                # субтитры сверяем по одному, самому длинному плану
+    M = {s["id"]: [(t, os.path.join(tmp, "%s_%d.png" % (s["id"], i))) for i, t in enumerate(moments(s))] for s in todo}
+    ae.shots(R["comp"], [x for s in todo for x in M[s["id"]]])
+    if not only:
+        for f in os.listdir(cd):
+            if f.endswith(".jpg"): os.remove(os.path.join(cd, f))
+    mv, ar = {q["id"]: q.get("moved") or 0 for q in r["scenes"]}, {q["id"]: q.get("area") for q in r["scenes"]}
+    for s in todo: print("смотри: " + rm.rel(sheet(s, [p for _, p in M[s["id"]]], os.path.join(cd, s["id"] + ".jpg"), None, mv.get(s["id"], 0), ar.get(s["id"]))))
+    keep(cd, todo, M, only); overview(R["comp"], resolve.plans(R), cd); print("смотри: " + rm.rel(os.path.join(cd, "sheet.jpg")) + "  (весь ролик)"); shutil.rmtree(tmp, ignore_errors=True)
+    B = rm.load(os.path.join(d, "built.json"), {"scenes": {}, "look": []}); now = {s["id"]: resolve.key(s) for s in S}
+    L = {s["id"]: {"t": M[s["id"]][-1][0], "area": ar.get(s["id"])} for s in todo}      # что сверяли: final.py сравнит с этим готовый файл
+    if only: B["scenes"] = dict({k: v for k, v in B["scenes"].items() if k in now}, **{k: now[k] for k in only}); B["last"] = dict({k: v for k, v in B.get("last", {}).items() if k in now}, **L)
+    else: B = {"scenes": now, "look": [s["id"] for s in todo], "last": L}
+    B["audit"] = r["audit"]; B["base"] = resolve.base(R); rm.save(os.path.join(d, "built.json"), B)
+    f = os.path.join(d, "review.json"); V = rm.load(f, {}); rm.save(f, {k: v for k, v in V.items() if v.get("ok") or only and v.get("id") not in only})     # «не совпало» снимаем: собрано заново, смотри снова
+    if os.environ.get("RM_REST"): ae.rest()
+    print("\nДальше: открой каждую картинку, сравни нижний ряд с верхним и запиши вердикт. Что смотреть, подскажет:\n  python3 tools/next.py %s" % name)
 
-if __name__ == "__main__":
-    main(sys.argv[1:])
+
+if __name__ == "__main__": main(sys.argv[1:])
