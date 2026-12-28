@@ -27,7 +27,7 @@ def main(a):
     comp = rm.opt(a, "--comp") or ae.js("(function(){ var c = app.project.activeItem; if (!(c instanceof CompItem)) throw new Error('открой композицию, в которую ставить'); return c.name; })();")
     if a[0] == "--clear":
         n = ae.js("(function(){ %s RM.init(%s, {}); return RM.clear(%s); })();" % (ae.LIB, ae.jstr(comp), ae.jstr(a[1]))); print("убрал слоёв: %d" % n); return
-    fx = a[0]; C = rm.catalog(); c = C.get(fx) or rm.die("нет эффекта «%s». Список: python3 tools/effect.py" % fx); words = []
+    rm.ready(); fx = a[0]; C = rm.catalog(); c = C.get(fx) or rm.die("нет эффекта «%s». Список: python3 tools/effect.py" % fx); words = []
     for x in a[1:]:
         if x.startswith("--"): break
         words.append(x)

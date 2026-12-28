@@ -47,7 +47,7 @@ def build(L):
 
 def main(a):
     if not a or a[0] not in LESSON: print(__doc__); return
-    st = a[0]; L = LESSON[st]; D = rm.load(F, {}); S = D.setdefault(st, {})
+    rm.ready(); st = a[0]; L = LESSON[st]; D = rm.load(F, {}); S = D.setdefault(st, {})
     if "--answers" in a:
         A = a[a.index("--answers") + 1:]
         if len(A) < len(L["ask"]): rm.die("нужно ответов: %d, а пришло %d" % (len(L["ask"]), len(A)))

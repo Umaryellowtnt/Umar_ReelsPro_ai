@@ -4,7 +4,7 @@
   python3 tools/build.py имя              весь ролик
   python3 tools/build.py имя --only s03   только эти сцены (через запятую)
 Результат: reels/имя/check/s03.jpg — сверху образец из references/, снизу то, что собралось; check/sheet.jpg — весь ролик.
-Слои человека не трогаются: сборка ставит и убирает только свои (они называются «RM · …»).
+Слои человека не трогаются: сборка ставит и убирает только свои (они называются «UR · …»).
 """
 import json, os, shutil, sys
 import rm, ae, check, plans, resolve

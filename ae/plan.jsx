@@ -27,7 +27,7 @@ RM.entry = function (on, at) {
     function fx(id) { return l.property("ADBE Effect Parade").addProperty(id); }
     function get(id, n) { return l.property("ADBE Effect Parade").property(id).property(n); }
     RM.clear("entry"); if (!on) return null; RM.TAG = "entry"; a = at ? RM.pt(at[0], at[1]) : RM.pt(540, 800);
-    l = c.layers.addSolid([1, 1, 1], "RM · вход", c.width, c.height, 1, c.duration); l.adjustmentLayer = true; RM.mark(l, "вход из размытия"); RM.trim(l, 0, RM.snap(d) + c.frameDuration);
+    l = c.layers.addSolid([1, 1, 1], "UR · вход", c.width, c.height, 1, c.duration); l.adjustmentLayer = true; RM.mark(l, "вход из размытия"); RM.trim(l, 0, RM.snap(d) + c.frameDuration);
     fx("ADBE Gaussian Blur 2"); get("ADBE Gaussian Blur 2", "ADBE Gaussian Blur 2-0003").setValue(1); keys(get("ADBE Gaussian Blur 2", "ADBE Gaussian Blur 2-0001"), 70 * RM.K, 0);
     fx("ADBE Geometry2"); get("ADBE Geometry2", "ADBE Geometry2-0001").setValue(a); get("ADBE Geometry2", "ADBE Geometry2-0002").setValue(a); get("ADBE Geometry2", "ADBE Geometry2-0011").setValue(1); keys(get("ADBE Geometry2", "ADBE Geometry2-0003"), 171, 100);
     try { fx("CC Lens"); keys(get("CC Lens", "CC Lens-0002"), 169, 500); } catch (q) {}
@@ -38,7 +38,7 @@ RM.entry = function (on, at) {
 RM.shade = function (L) {
     var c = RM.comp, i, j, l, m, s, y, src = null, F = 260 * RM.K, w = c.width, h = c.height, low = null, D = []; RM.clear("shade"); RM.TAG = "shade";
     for (i = 0; i < L.length; i++) {
-        if (src) l = c.layers.add(src); else { l = c.layers.addSolid([0, 0, 0], "RM · тень", w, h, 1, c.duration); src = l.source; }
+        if (src) l = c.layers.add(src); else { l = c.layers.addSolid([0, 0, 0], "UR · тень", w, h, 1, c.duration); src = l.source; }
         RM.mark(l, "тень под текст"); RM.trim(l, L[i].from, L[i].to); y = RM.pt(0, L[i].y + 90)[1];
         m = l.property("ADBE Mask Parade").addProperty("ADBE Mask Atom"); s = new Shape(); s.vertices = [[-2 * F, y], [w + 2 * F, y], [w + 2 * F, h + 2 * F], [-2 * F, h + 2 * F]]; s.closed = true;
         m.property("ADBE Mask Shape").setValue(s); m.property("ADBE Mask Feather").setValue([F, F]); RM.P(l, "op").setValue(100 * L[i].a); D.push(l);

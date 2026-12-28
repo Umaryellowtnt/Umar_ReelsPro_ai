@@ -25,5 +25,6 @@ check/
 !references/*.mp4
 !examples/**/*.mp4
 !project/*.aep
+!guide/*.mp4
 __pycache__/
 .DS_Store

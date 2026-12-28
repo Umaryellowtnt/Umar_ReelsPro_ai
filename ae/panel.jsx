@@ -1,4 +1,4 @@
-﻿// panel.jsx — панель «Reels Montage»: те же эффекты руками, без нейронки. Выбрал эффект, вписал слова, нажал «Поставить».
+﻿// panel.jsx — панель «Umar_ReelsPro_ai»: те же эффекты руками, без нейронки. Выбрал эффект, вписал слова, нажал «Поставить».
 // Слова встают на маркеры композиции, если они есть в пределах сцены, иначе ровно по длине.
 (function (host) {
     var here = new File($.fileName).parent, root = here.parent, i, f, E, K = [], ui = {}, L = ["core.jsx", "effects.jsx", "modern.jsx", "titles.jsx", "my-effects.jsx", "plan.jsx"];
@@ -9,7 +9,7 @@
     function comp() { var c = app.project.activeItem; if (!(c instanceof CompItem)) throw new Error("Открой композицию с роликом и поставь ползунок туда, где начинается сцена"); return c; }
     function scenes(c) { var o = {}, k; for (k = 1; k <= c.numLayers; k++) if (/^RM\|/.test(c.layer(k).comment)) o[c.layer(k).comment.substr(3)] = 1; return o; }
     function marks(c, a, b) { var m = c.markerProperty, o = [], k; for (k = 1; m && k <= m.numKeys; k++) if (m.keyTime(k) >= a - 0.001 && m.keyTime(k) < b) o.push(m.keyTime(k)); return o; }
-    function guard(fn, name) { return function () { try { fn(); } catch (e) { alert(String(e.message || e).replace(/^RM: /, ""), "Reels Montage"); } }; }
+    function guard(fn, name) { return function () { try { fn(); } catch (e) { alert(String(e.message || e).replace(/^RM: /, ""), "Umar_ReelsPro_ai"); } }; }
     function fill() { var st = STYLE[ui.style.selection.index][0], k, it; ui.fx.removeAll(); K = []; for (k in E) if (E.hasOwnProperty(k) && (E[k].style === st || E[k].style === "any") && k !== "subs") { it = ui.fx.add("item", E[k].name); K.push(k); } ui.fx.selection = 0; }
     function pick() {
         if (!ui.fx.selection) return; var e = E[K[ui.fx.selection.index]], s = "", j, x;
@@ -28,7 +28,7 @@
         RM.build({ comp: c.name, root: root.fsName, dir: root.fsName, scenes: [s] }); c.time = a;
     }
     function drop() { var c = comp(), k, l, t = null, S = c.selectedLayers; for (k = 0; k < S.length; k++) if (/^RM\|/.test(S[k].comment)) t = S[k].comment.substr(3); for (k = 1; t === null && k <= c.numLayers; k++) { l = c.layer(k); if (/^RM\|m/.test(l.comment) && l.inPoint <= c.time && l.outPoint > c.time && !l.nullLayer) t = l.comment.substr(3); } if (t === null) throw new Error("Поставь ползунок на сцену или выдели её слой"); RM.init(c, { root: root.fsName }); RM.clear(t); }
-    var w = host instanceof Panel ? host : new Window("palette", "Reels Montage", undefined, { resizeable: true }), g;
+    var w = host instanceof Panel ? host : new Window("palette", "Umar_ReelsPro_ai", undefined, { resizeable: true }), g;
     w.orientation = "column"; w.alignChildren = ["fill", "top"]; w.spacing = 6; w.margins = 10;
     ui.style = w.add("dropdownlist", undefined, [STYLE[0][1], STYLE[1][1], STYLE[2][1], STYLE[3][1]]); ui.fx = w.add("dropdownlist", undefined, []);
     ui.when = w.add("statictext", undefined, "", { multiline: true }); ui.when.preferredSize = [250, 34]; ui.slots = w.add("statictext", undefined, "", { multiline: true }); ui.slots.preferredSize = [250, 80];
@@ -36,7 +36,7 @@
     g = w.add("group"); g.add("statictext", undefined, "Длина, с"); ui.len = g.add("edittext", undefined, "2.4"); ui.len.characters = 4; g.add("statictext", undefined, "Высота"); ui.y = g.add("edittext", undefined, ""); ui.y.characters = 5; ui.y.helpTip = "Пусто — как на образце. Больше число — ниже в кадре (0–1920)"; g.add("statictext", undefined, "Число"); ui.num = g.add("edittext", undefined, ""); ui.num.characters = 4; ui.num.helpTip = "Номер пункта, число в центре или счётчик";
     ui.file = w.add("button", undefined, "Выбрать видео или фото"); ui.go = w.add("button", undefined, "Поставить от ползунка"); g = w.add("group"); g.alignChildren = ["fill", "center"]; ui.see = g.add("button", undefined, "Образец"); ui.del = g.add("button", undefined, "Убрать сцену");
     ui.style.onChange = fill; ui.fx.onChange = pick; ui.file.onClick = function () { var x = File.openDialog("Видео или фото"); if (x) { ui.path = x.fsName; ui.file.text = decodeURI(x.name); } };
-    ui.go.onClick = guard(put, "Reels Montage: поставить"); ui.del.onClick = guard(drop, "Reels Montage: убрать"); ui.see.onClick = function () { var x = new File(root.fsName + "/references/strips/" + K[ui.fx.selection.index] + ".jpg"); if (x.exists) x.execute(); else alert("Для этого эффекта образца нет"); };
+    ui.go.onClick = guard(put, "Umar_ReelsPro_ai: поставить"); ui.del.onClick = guard(drop, "Umar_ReelsPro_ai: убрать"); ui.see.onClick = function () { var x = new File(root.fsName + "/references/strips/" + K[ui.fx.selection.index] + ".jpg"); if (x.exists) x.execute(); else alert("Для этого эффекта образца нет"); };
     ui.style.selection = 0; fill(); pick(); w.layout.layout(true); w.onResizing = w.onResize = function () { this.layout.resize(); }; $.global.RM_UI = ui;
     if (w instanceof Window) { w.center(); w.show(); }
 })($.global.RM_HOST);

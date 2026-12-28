@@ -35,7 +35,7 @@ RM.init = function (comp, cfg) {
 };
 RM.pt = function (x, y) { return [RM.OX + x * RM.K, RM.OY + y * RM.K]; };           // точка макета 1080×1920 → точка композиции
 RM.log = function (s) { RM.LOG.push(s); };
-RM.mark = function (l, name) { l.name = "RM · " + (RM.TAG ? RM.TAG + " · " : "") + name; l.comment = "RM|" + RM.TAG; return l; };
+RM.mark = function (l, name) { l.name = "UR · " + (RM.TAG ? RM.TAG + " · " : "") + name; l.comment = "RM|" + RM.TAG; return l; };
 RM.clear = function (tag) {                                                          // убрать только то, что ставила библиотека в этой сцене
     var c = RM.comp, i, n = 0, l;
     for (i = c.numLayers; i >= 1; i--) { l = c.layer(i); if (l.comment === "RM|" + tag) { l.locked = false; l.remove(); n++; } }
@@ -90,8 +90,8 @@ RM.font = function (role) {
 
 // Нуль. Источник у каждого свой: подменить его общим и удалить старый нельзя, после первого же рендера AE теряет такой нуль, и слова пропадают из кадра.
 // Лишние источники убирает RM.sweep, когда их слои уже удалены
-RM.addNull = function () { var n = RM.comp.layers.addNull(); n.source.name = "RM · null"; return n; };
-RM.sweep = function () { var i, it; for (i = app.project.numItems; i >= 1; i--) { it = app.project.item(i); if (it.name === "RM · null" && it instanceof FootageItem && !it.usedIn.length) it.remove(); } };
+RM.addNull = function () { var n = RM.comp.layers.addNull(); n.source.name = "UR · null"; return n; };
+RM.sweep = function () { var i, it; for (i = app.project.numItems; i >= 1; i--) { it = app.project.item(i); if (it.name === "UR · null" && it instanceof FootageItem && !it.usedIn.length) it.remove(); } };
 
 // ───────── группа: пустой слой, который держит всю связку и чуть дышит ─────────
 RM.group = function (name, x, y, a, b, o) {
@@ -281,10 +281,25 @@ RM.umarbekFile = function () {
     for (i = 0; i < a.length; i++) { f = new File(a[i]); if (f.exists) return f; }
     return null;
 };
+// UmarbekScript смотрит на клавиатуру: зажат Cmd или Ctrl — вместо появления ставит уход. Человек в это время может работать в другом окне,
+// поэтому нашим кнопкам клавиатуру не показываем: своё окно открываем с подставным ScriptUI, где ничего не зажато
+RM.shielded = function (RM_FILE) {
+    var RM_REAL = ScriptUI, RM_DIR = Folder.current, RM_SRC;
+    RM_FILE.encoding = "UTF-8"; if (!RM_FILE.open("r")) RM.err("не читается " + RM_FILE.fsName); RM_SRC = RM_FILE.read(); RM_FILE.close();
+    (function () {
+        var ScriptUI = { environment: { keyboardState: { metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, keyName: "" } }, newImage: function (a, b, c, d) { return b === undefined ? RM_REAL.newImage(a) : RM_REAL.newImage(a, b, c, d); }, newFont: function (a, b, c) { return RM_REAL.newFont(a, b, c); }, Alignment: RM_REAL.Alignment, FontStyle: RM_REAL.FontStyle, version: RM_REAL.version };
+        try { Folder.current = RM_FILE.parent; eval(RM_SRC); } finally { Folder.current = RM_DIR; }
+    }).call($.global);
+};
 RM.umarbek = function () {
     if (RM.SCRIPT) { try { if (RM.SCRIPT.win.children.length) return RM.SCRIPT; } catch (e) {} }
-    var w = Window.find("palette", "UmarbekScript"), f, S = { B: {}, dur: null, win: null }, i;
-    if (!w) { f = RM.umarbekFile(); if (!f) RM.err("нет UmarbekScript: файл install/UmarbekScript/UmarbekScript.jsxbin потерялся. Скачай репозиторий заново"); $.evalFile(f); w = Window.find("palette", "UmarbekScript"); }
+    var w = null, old, f, S = { B: {}, dur: null, win: null }, i;
+    try { if ($.global.RM_BUTTONS && $.global.RM_BUTTONS.children.length) w = $.global.RM_BUTTONS; } catch (e0) {}
+    if (!w) {
+        f = RM.umarbekFile(); if (!f) RM.err("нет UmarbekScript: файл install/UmarbekScript/UmarbekScript.jsxbin потерялся. Скачай репозиторий заново");
+        old = []; while ((w = Window.find("palette", "UmarbekScript")) && old.length < 20) { old.push(w); w.text = "UmarbekScript " + old.length; }   // окна, которые человек открыл сам, не трогаем
+        try { RM.shielded(f); w = Window.find("palette", "UmarbekScript"); if (w) w.text = "UmarbekScript · кнопки"; } finally { for (i = 0; i < old.length; i++) old[i].text = "UmarbekScript"; } $.global.RM_BUTTONS = w;
+    }
     if (!w) RM.err("UmarbekScript не открылся: проверь Settings › Scripting & Expressions › Allow Scripts to Write Files");
     try { if (w.visible) w.hide(); } catch (e2) {}
     (function walk(g) { for (var i = 0; i < g.children.length; i++) { var c = g.children[i]; if (c.type === "iconbutton" || c.type === "button") S.B[String(c.helpTip).split(/[\r\n]/)[0]] = c; if (c.type === "edittext") S.dur = c; if (c.children) walk(c); } })(w);

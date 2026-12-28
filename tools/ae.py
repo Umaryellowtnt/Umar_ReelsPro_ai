@@ -200,14 +200,14 @@ def blank(p):
 
 def alive(soft=False):
     """рисует ли After Effects текст: изредка после рендера он отдаёт пустой фон или ничего. Проверяем на крошечной композиции и убираем её. soft — не останавливаться, а ответить да или нет"""
-    p = os.path.join(TMP, "alive-%s.png" % uuid.uuid4().hex[:8]); n = "RM · проверка кадра"
-    js("""(function(){ app.beginUndoGroup("Reels Montage"); var c = app.project.items.addComp(%s, 270, 480, 1, 1, 30), l = c.layers.addText("ABC"), D = l.property("ADBE Text Properties").property("ADBE Text Document"), d = D.value;
+    p = os.path.join(TMP, "alive-%s.png" % uuid.uuid4().hex[:8]); n = "UR · проверка кадра"
+    js("""(function(){ app.beginUndoGroup("Umar_ReelsPro_ai"); var c = app.project.items.addComp(%s, 270, 480, 1, 1, 30), l = c.layers.addText("ABC"), D = l.property("ADBE Text Properties").property("ADBE Text Document"), d = D.value;
       c.bgColor = [0, 0, 0]; d.fontSize = 90; d.applyFill = true; d.fillColor = [1, 1, 1]; D.setValue(d); l.property("ADBE Transform Group").property("ADBE Position").setValue([40, 240]); l.property("ADBE Effect Parade").addProperty("ADBE Gaussian Blur 2"); app.endUndoGroup(); return 1; })();""" % jstr(n))
     try: shots(n, [(0.5, p)], plain=True); return True
     except SystemExit:
         if not soft: raise
         return False
-    finally: js("""(function(){ var i, it; app.beginUndoGroup("Reels Montage"); for (i = app.project.numItems; i >= 1; i--) { it = app.project.item(i); if (it instanceof CompItem && it.name === %s) it.remove(); } app.endUndoGroup(); return 1; })();""" % jstr(n)); os.path.exists(p) and os.remove(p)
+    finally: js("""(function(){ var i, it; app.beginUndoGroup("Umar_ReelsPro_ai"); for (i = app.project.numItems; i >= 1; i--) { it = app.project.item(i); if (it instanceof CompItem && it.name === %s) it.remove(); } app.endUndoGroup(); return 1; })();""" % jstr(n)); os.path.exists(p) and os.remove(p)
 
 
 def idle(pid, H):
@@ -241,7 +241,7 @@ def shots(comp, pairs, res=1, plain=False):
 
 def rest():
     """увести After Effects с тяжёлой композиции: иначе он в простое забивает диск кэшем"""
-    run_code("(function(){ var i, c = null; for (i = 1; i <= app.project.numItems; i++) if (app.project.item(i).name === 'RM · пауза') c = app.project.item(i); if (!c) c = app.project.items.addComp('RM · пауза', 16, 16, 1, 0.1, 10); var v = c.openInViewer(); try { v.setActive(); } catch (e) {} return 1; })();")
+    run_code("(function(){ var i, c = null; for (i = 1; i <= app.project.numItems; i++) if (app.project.item(i).name === 'UR · пауза') c = app.project.item(i); if (!c) c = app.project.items.addComp('UR · пауза', 16, 16, 1, 0.1, 10); var v = c.openInViewer(); try { v.setActive(); } catch (e) {} return 1; })();")
 
 
 def main(a):

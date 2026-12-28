@@ -40,6 +40,13 @@ def has_speech(model="small"):
     return bool(glob.glob(os.path.join(h, "models--*faster-whisper-%s" % model, "snapshots", "*", "model.bin")))
 
 
+def ready():
+    """компьютер проверен: стоят UmarbekScript, пакеты и нужная версия After Effects"""
+    s = load(os.path.join(ROOT, "my-setup.json"))
+    if not s: die("сначала проверь компьютер и посмотри, какие скрипты и плагины стоят: python3 tools/doctor.py")
+    if not s.get("ready"): die("проверка компьютера не пройдена. Запусти python3 tools/doctor.py, исправь всё с ✗ и повтори")
+
+
 def opt(a, key, default=None):
     """--key значение"""
     if key in a:

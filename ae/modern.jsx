@@ -19,8 +19,8 @@ FX.chip = function (g, t, o) {
 
 // ───────── добавки к титрам ─────────
 FX.adjust = function (name, a, b) {                                                    // корректирующий слой над съёмкой, под словами
-    var c = RM.comp, i, it, src = null, l; for (i = 1; i <= app.project.numItems; i++) { it = app.project.item(i); if (it.name === "RM · поверх съёмки" && it instanceof FootageItem && it.width === c.width && it.height === c.height) { src = it; break; } }
-    l = src ? c.layers.add(src) : c.layers.addSolid([1, 1, 1], "RM · поверх съёмки", c.width, c.height, 1, c.duration); l.adjustmentLayer = true; RM.mark(l, name); return RM.trim(l, a, b);
+    var c = RM.comp, i, it, src = null, l; for (i = 1; i <= app.project.numItems; i++) { it = app.project.item(i); if (it.name === "UR · поверх съёмки" && it instanceof FootageItem && it.width === c.width && it.height === c.height) { src = it; break; } }
+    l = src ? c.layers.add(src) : c.layers.addSolid([1, 1, 1], "UR · поверх съёмки", c.width, c.height, 1, c.duration); l.adjustmentLayer = true; RM.mark(l, name); return RM.trim(l, a, b);
 };
 // look — съёмка под титром: dim (темнее), blur (размыта), bw (чёрно-белая). Мягко за треть секунды
 FX.look = function (s) {

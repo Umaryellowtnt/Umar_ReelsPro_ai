@@ -3,13 +3,13 @@
 
   python3 tools/install.py         показать, чего нет и что будет скачано; спросить
   python3 tools/install.py --yes   человек согласен, ставь
-Что делает: пакеты Python — в папку .venv внутри репозитория; панели UmarbekScript и «Reels Montage» — в папку скриптов After Effects;
+Что делает: пакеты Python — в папку .venv внутри репозитория; панели UmarbekScript и «Umar_ReelsPro_ai» — в папку скриптов After Effects;
 рукописный шрифт из install/fonts — в шрифты человека; нет SF Pro — похожий Inter Display (бесплатный, с официального GitHub).
 Пароль администратора не нужен.
 """
 import os
 os.environ["RM_VENV"] = "1"                                                          # сам установщик работает системным Python
-import glob, io, platform, shutil, subprocess, sys, urllib.request, zipfile
+import glob, io, platform, re, shutil, subprocess, sys, urllib.request, zipfile
 import rm, doctor
 
 INTER = "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip"
@@ -60,14 +60,15 @@ def missing():
 
 
 def panel_dirs():
-    """папки панелей для каждой версии After Effects, куда можно писать без пароля"""
+    """[(год, папка панелей)] для каждой установленной версии After Effects: туда можно писать без пароля"""
     if rm.WIN: base = glob.glob(os.path.expandvars(r"%APPDATA%\Adobe\After Effects\*"))
     else: base = glob.glob(os.path.expanduser("~/Library/Preferences/Adobe/After Effects/*"))
-    return [os.path.join(b, "Scripts", "ScriptUI Panels") for b in sorted(base) if os.path.basename(b)[:2].isdigit() and int(os.path.basename(b).split(".")[0]) >= 22]
+    Y = {int(y) for y, _ in doctor.apps()}; D = [(2000 + int(os.path.basename(b).split(".")[0]), os.path.join(b, "Scripts", "ScriptUI Panels")) for b in sorted(base) if re.match(r"\d\d\.\d", os.path.basename(b))]
+    return [(y, d) for y, d in D if y >= 2022 and (not Y or y in Y)]
 
 
-def has_panel():
-    A = doctor.apps(); return bool(A) and any(f.lower().startswith("umarbekscript") for f in doctor.panels(A[-1][0])[0])
+def has_umarbek(y, d): return any(f.lower().startswith("umarbekscript") for p in (doctor.app_panels(y), d) if os.path.isdir(p) for f in os.listdir(p))
+def has_panel(): D = panel_dirs(); return bool(D) and all(has_umarbek(y, d) for y, d in D)
 
 
 def fonts_dir(): return os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\Windows\Fonts") if rm.WIN else os.path.expanduser("~/Library/Fonts")
@@ -87,7 +88,7 @@ def put_font(name, data):
     return f
 
 
-LOADER = '// Панель «Reels Montage»: открывает ae/panel.jsx из репозитория. Перенёс папку репозитория — запусти tools/install.py ещё раз\n(function (host) { var f = new File("%s"); if (!f.exists) { alert("Не нашёл репозиторий: " + f.fsName + "\\nЗапусти tools/install.py ещё раз"); return; } $.global.RM_HOST = host; $.evalFile(f); })(this);\n'
+LOADER = '// Панель «Umar_ReelsPro_ai»: открывает ae/panel.jsx из репозитория. Перенёс папку репозитория — запусти tools/install.py ещё раз\n(function (host) { var f = new File("%s"); if (!f.exists) { alert("Не нашёл репозиторий: " + f.fsName + "\\nЗапусти tools/install.py ещё раз"); return; } $.global.RM_HOST = host; $.evalFile(f); })(this);\n'
 
 
 def fetch(url):
@@ -100,20 +101,23 @@ def fetch(url):
 
 
 def put_panels():
-    n, have = 0, has_panel()                                                          # UmarbekScript уже стоит — второй раз не кладём, иначе в меню будет две панели
-    for d in panel_dirs():
+    n = 0
+    for y, d in panel_dirs():
+        have = has_umarbek(y, d)                                                      # UmarbekScript уже стоит — второй раз не кладём, иначе в меню будет две панели
         os.makedirs(d if have else os.path.join(d, "ico"), exist_ok=True)
         if not have:
             shutil.copy2(os.path.join(SRC, "UmarbekScript.jsxbin"), d)
             for f in glob.glob(os.path.join(SRC, "ico", "*.png")): shutil.copy2(f, os.path.join(d, "ico"))
-        open(os.path.join(d, "Reels Montage.jsx"), "wb").write(b"\xef\xbb\xbf" + (LOADER % os.path.join(rm.ROOT, "ae", "panel.jsx").replace("\\", "/").replace('"', '\\"')).encode("utf-8")); n += 1; print("✓ панели лежат в " + d)
+        open(os.path.join(d, "Umar_ReelsPro_ai.jsx"), "wb").write(b"\xef\xbb\xbf" + (LOADER % os.path.join(rm.ROOT, "ae", "panel.jsx").replace("\\", "/").replace('"', '\\"')).encode("utf-8")); n += 1; print("✓ After Effects %d: панели лежат в %s" % (y, d))
+        old = os.path.join(d, "Reels Montage.jsx")                                    # панель под прежним именем: убираем, только если это наша
+        if os.path.exists(old) and b"ae/panel.jsx" in open(old, "rb").read(): os.remove(old)
     if not n: print("! папки настроек After Effects нет: открой After Effects один раз и повтори, или положи install/UmarbekScript руками (install/INSTALL.md)")
     return n
 
 
 def main(a):
     if "-h" in a or "--help" in a: print(__doc__); return
-    P, plan, get = missing(), [("" if has_panel() else "панель UmarbekScript и ") + "панель «Reels Montage»: из репозитория"], []
+    P, plan, get = missing(), [("" if has_panel() else "панель UmarbekScript и ") + "панель «Umar_ReelsPro_ai»: из репозитория"], []
     if not has_script(): plan.append("рукописный шрифт Great Vibes Cyrillic: из репозитория, лицензия OFL")
     if P: get.append("пакеты Python: %s. Около %d МБ с pypi.org, лягут в .venv" % (", ".join(P), 150 if rm.WIN else 100))
     if not has_main(): get.append("шрифт Inter Display вместо SF Pro. 34 МБ с github.com/rsms/inter, лицензия OFL")

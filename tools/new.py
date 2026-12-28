@@ -25,7 +25,7 @@ def center(v, w, h, dur):
 
 def main(a):
     if not a or a[0].startswith("-"): print(__doc__); return
-    name = a[0]; st = rm.opt(a, "--style"); d = os.path.join(rm.REELS, name)
+    rm.ready(); name = a[0]; st = rm.opt(a, "--style"); d = os.path.join(rm.REELS, name)
     if not re.match(r"^[\w\-. а-яА-ЯёЁ]+$", name): rm.die("имя ролика: буквы, цифры, дефис")
     if st not in ("calm", "dynamic"): rm.die("укажи стиль: --style calm или --style dynamic. Не знаешь какой — спроси человека, показав ему references/README.md")
     if not learn.done(st): rm.die("стиль %s ещё не изучен. Сначала посмотри образец и повтори три эффекта: python3 tools/learn.py %s" % (st, st))

@@ -17,6 +17,16 @@
 
 Проверено на Mac с After Effects 2026. Код для Windows написан, но на Windows его никто не запускал: возможны ошибки.
 
+**Версии After Effects**
+
+| Версия | Работает |
+|---|---|
+| 2026, 2025 и 2024 начиная с 24.3 | всё, как на образце |
+| 2024 до 24.3 | все эффекты собираются, пробелы между словами чуть уже. Обнови до 24.6: Creative Cloud → Updates |
+| 2023 и старше | не поддерживается |
+
+На самих программах 2024 и 2025 систему ещё не запускали. Все 57 эффектов собраны в 2026 с отключёнными функциями, которых в ранней 2024 нет. Стоит несколько версий — панели лягут в каждую, а работать надо в одной открытой.
+
 ## Пять шагов
 
 1. **Скачай репозиторий.** Зелёная кнопка Code → Download ZIP, распакуй. Или `git clone`.
@@ -41,7 +51,7 @@ python3 tools/doctor.py
 | «Запись файлов запрещена» | шаг 3 |
 | `python3: command not found` | поставь Python по ссылке из таблицы выше. На Windows пробуй `python` или `py`. На Mac может выйти окно с предложением поставить инструменты разработчика: согласись |
 | Пакеты не ставятся | чаще всего Python слишком новый: главная кнопка на python.org даёт 3.15, а для него ещё нет распознавания речи. Поставь рядом [3.13](https://www.python.org/downloads/release/python-31317/), удали папку `.venv` и повтори `python3 tools/install.py --yes` |
-| Панели UmarbekScript нет в меню Window | перезапусти After Effects. Не помогло — положи файлы руками, ниже |
+| Нет панели UmarbekScript или Umar_ReelsPro_ai в меню Window | перезапусти After Effects. Не помогло — положи файлы руками, ниже |
 | Рукописное слово встало обычным курсивом | шрифт не поставился: открой `install/fonts/GreatVibesCyrillic-Regular.ttf` и нажми «Установить» |
 | В рукописном слове нет русских букв | в Creative Cloud включён старый Great Vibes без кириллицы. Поставь шрифт из `install/fonts`: он называется иначе и не спорит со старым |
 | Распознавание речи не качается | сделай субтитры в Premiere или CapCut, сохрани `.srt` и добавь `--srt файл.srt` |
@@ -53,7 +63,7 @@ python3 tools/doctor.py
 ## Поставить UmarbekScript руками
 
 1. Закрой After Effects.
-2. Скопируй файл `UmarbekScript.jsxbin` и папку `ico` из `install/UmarbekScript` сюда:
+2. Скопируй файл `UmarbekScript.jsxbin` и папку `ico` из `install/UmarbekScript` сюда (вместо 2026 — твоя версия):
    - Mac: `Программы / Adobe After Effects 2026 / Scripts / ScriptUI Panels`
    - Windows: `C:\Program Files\Adobe\Adobe After Effects 2026\Support Files\Scripts\ScriptUI Panels`
 3. Открой After Effects → меню Window → внизу списка UmarbekScript.
