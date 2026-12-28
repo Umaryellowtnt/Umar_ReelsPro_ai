@@ -2,16 +2,18 @@
 
 Umar_ReelsPro_ai © 2026 @umar_vertical
 
+Коротко: **оригинал на GitHub меняет только автор, свою копию меняй как хочешь.**
+
 **Можно**
 
 - бесплатно скачать и пользоваться;
 - делать ролики для себя и для клиентов, в том числе за деньги;
+- сделать копию (скачать или нажать Fork) и менять в ней что угодно;
 - держать у себя свои настройки, правки и эффекты: `my-setup.json`, `my-notes.md`, `my-effects`, `references/my`;
 - делиться ссылкой на этот репозиторий.
 
 **Нельзя без разрешения автора**
 
-- менять файлы системы и распространять изменённую копию;
 - продавать систему или её части, вкладывать в платные наборы и курсы;
 - выкладывать её под своим именем;
 - использовать лицо, голос и видео из `references/`, `examples/`, `guide/` и `docs/`.
@@ -22,4 +24,4 @@ Umar_ReelsPro_ai © 2026 @umar_vertical
 
 ---
 
-*In short: free to use in personal and client videos. Do not modify and redistribute, resell or republish under another name. No warranty.*
+*In short: free to use in personal and client videos. You may copy it and change your copy. The original repository is changed only by its author. Do not resell it or present it as your own work. No warranty.*

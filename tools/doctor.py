@@ -70,11 +70,11 @@ def files():
 
 
 def sealed():
-    """систему можно использовать, но не менять: свои эффекты и правки лежат отдельно"""
+    """копия человека: менять можно, это только подсказка, чем она отличается от оригинала"""
     a = rm.load(SEAL)
     if not a: return
     b = files(); bad = [p for p in a if a[p] != b.get(p)]; OUT["changed"] = bad
-    say(True if not bad else None, "файлы системы целы" if not bad else "файлы системы изменены: " + ", ".join(bad[:6]) + (" и ещё %d" % (len(bad) - 6) if len(bad) > 6 else ""), None if not bad else "так эффекты могут выйти не как на образце. Скачай репозиторий заново. Свои эффекты и правки не пропадут, если перенесёшь my-* и references/my")
+    say(True if not bad else None, "файлы системы целы" if not bad else "твоя копия отличается от оригинала: " + ", ".join(bad[:6]) + (" и ещё %d" % (len(bad) - 6) if len(bad) > 6 else ""), None if not bad else "менял сам — всё в порядке. Не менял или эффекты выходят не как на образце — скачай репозиторий заново и перенеси свои my-* и references/my")
 
 
 ASK = r"""(function(){ var o = { menu: { umarbek: app.findMenuCommandId("UmarbekScript.jsxbin"), panel: app.findMenuCommandId("Umar_ReelsPro_ai.jsx") }, ae: app.version, lang: app.isoLanguage, project: app.project.file ? app.project.file.fsName : null, unsaved: app.project.dirty, comp: app.project.activeItem ? app.project.activeItem.name : null,

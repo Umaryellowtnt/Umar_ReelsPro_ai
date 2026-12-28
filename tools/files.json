@@ -10,7 +10,7 @@
  "tools/build.py": "c0e8ce076120",
  "tools/catalog.py": "dda1fae2d2da",
  "tools/check.py": "15fd46b1551b",
- "tools/doctor.py": "2e7deb9cc02b",
+ "tools/doctor.py": "7694a4f5a9e8",
  "tools/effect.py": "dbf400398315",
  "tools/emoji.js": "4a35c3699e12",
  "tools/final.py": "c35947a6b132",
@@ -32,5 +32,5 @@
  "effects/effects.json": "20a69d1b8052",
  "install/UmarbekScript/README.md": "b9ee22a03ffa",
  "install/UmarbekScript/UmarbekScript.jsxbin": "57353ad02eba",
- "START.md": "2c4a1a4d20b3"
+ "START.md": "a58cf491adfa"
 }
