@@ -12,17 +12,18 @@ import difflib, hashlib, json, os, re
 import rm
 
 SHORT = set("и в на с к а но не что за по из у о от до для это ты я мы он она они вы же ли бы то как где кто так ну да со во об при".split())
-FULL = {"card", "widget", "phrase", "flash", "lockup", "poster", "offer", "price", "photo", "chat", "tile", "phone", "formula"}   # закрывают весь кадр
-SILENT = {"around", "person", "chat", "bubble", "phone", "tile"}                     # их слова не обязаны звучать в речи
+FULL = {"card", "widget", "phrase", "flash", "lockup", "poster", "offer", "price", "photo", "chat", "tile", "phone", "formula",
+        "center", "tags", "route", "step", "plusminus", "neon", "verdict", "frame"}   # закрывают весь кадр
+SILENT = {"around", "person", "chat", "bubble", "phone", "tile", "tags"}                     # их слова не обязаны звучать в речи
 QUIET = SILENT | {"widget", "insert", "photo"}                                       # остаток речи под ними не показываем и не требуем
-TAIL = {"duo", "badge", "list", "say", "rule", "ladder", "number", "shout", "hook", "pair", "brackets", "stairs", "double", "giant", "pills", "chain", "formula", "plate", "cta", "compare", "person", "card", "tile"}
-NOACC = {"rule", "number", "shout", "around", "pair", "giant"}                       # у них свой цвет с образца, общий акцент ролика их не красит
+TAIL = {"duo", "badge", "list", "say", "rule", "ladder", "number", "shout", "hook", "pair", "brackets", "stairs", "double", "giant", "pills", "chain", "formula", "plate", "cta", "compare", "person", "card", "tile", "stack", "choice", "swap"}
+NOACC = {"rule", "number", "shout", "around", "pair", "giant", "swap", "spread", "frame"}                       # у них свой цвет с образца, общий акцент ролика их не красит
 
 
 def full(s):
     """сцена закрывает лицо целиком?"""
     if s.get("bg") is False: return False
-    return s["fx"] in FULL or (s["fx"] in ("say", "list") and bool(s.get("bg"))) or (s["fx"] == "chain" and s.get("kind") == "down")
+    return s["fx"] in FULL or (s["fx"] in ("say", "list", "gaps", "rate") and bool(s.get("bg"))) or (s["fx"] == "chain" and s.get("kind") == "down")
 
 
 def plans(reel):
@@ -191,23 +192,32 @@ def key(s):
 
 NUM = "ноль од[и]?н[ао]? дв[ае] двух три трех четыре четырех пять пяти шесть семь восемь девять десять \\w+надцать двадцать тридцать сорок \\w+десят сто двести триста тысяч\\w* миллион\\w* полтора половин\\w* процент\\w*".split()
 CUES = [                                                                             # что звучит → чем показать: (почему, признак, спокойный стиль, динамичный)
-    ("деньги", r"₽|\bруб|тысяч|миллион|\bцен[аыу]|стоит\b|доход|зарабат", ["number", "formula", "price"], ["formula", "price", "badge"]),
-    ("набор, возможности", r"анимаци|функци|вариант|способ|инструмент|прием|фишк|шаблон", ["around", "list"], ["list", "chain"]),
+    ("деньги", r"₽|\bруб|тысяч|миллион|\bцен[аыу]|стоит\b|доход|зарабат", ["number", "sum", "formula", "price"], ["formula", "sum", "price", "badge"]),
+    ("набор, возможности", r"анимаци|функци|вариант|способ|инструмент|прием|фишк|шаблон", ["around", "list", "center"], ["list", "chain", "tags"]),
+    ("доля, сколько доходит", r"процент|%|из ста|из сотни|конверси|доход(ит|ят)\b", ["rate"], ["rate", "gaps"]),
     ("число", r"\d|\b(%s)\b" % "|".join(NUM), ["number", "widget"], ["number", "badge", "compare"]),
-    ("пункт по порядку", r"\b(перв|втор|трет|четв[её]рт|пят)(ое|ый|ой|ая|ий|ье|ья)\b|во-первых|во-вторых|в-третьих", ["rule", "say"], ["brackets", "double", "pair"]),
+    ("пункт по порядку", r"\b(перв|втор|трет|четв[её]рт|пят)(ое|ый|ой|ая|ий|ье|ья)\b|во-первых|во-вторых|в-третьих", ["rule", "step", "say"], ["brackets", "double", "pair", "step"]),
     ("рутина, одно и то же", r"снова|опять|повтор|кажд\w+ раз|кажд\w+ слов|одно и то же|рутин|постоянно", ["repeat"], ["flash", "phrase"]),
-    ("одно против другого", r"\bа не\b|\bне\b.{2,30}\bа\b|\bвместо\b|\bчем\b|раньше|сначала", ["say", "rule"], ["compare", "stairs", "double"]),
+    ("одно против другого", r"\bа не\b|\bне\b.{2,30}\bа\b|\bвместо\b|\bчем\b|раньше|сначала", ["say", "swap", "rule"], ["swap", "compare", "stairs", "double"]),
+    ("выбор", r"\bили\b", ["choice"], ["choice"]),
+    ("плюсы и минусы", r"\bплюс|минус|\bзато\b|преимуществ|недостат", ["plusminus"], ["plusminus", "compare"]),
     ("ошибка или запрет", r"ошибк|нельзя|неправильн|хватит|убер|забудь|перестан|не надо", ["plate", "shout"], ["pair", "badge", "hook"]),
     ("чужие слова", r"спрос|пиш[еу]т|написал|говорят|сказал|отвеча", ["bubble", "chat"], ["bubble", "chat"]),
-    ("причина и следствие", r"поэтому|иначе|значит|из-за|приводит|потом\b|а дальше", ["chain", "say"], ["chain", "stairs"]),
-    ("команда", r"\b(настрой|сделай|поставь|ставь|возьми|запомни|смотри|начни|попробуй)", ["shout", "plate"], ["pair", "duo"]),
+    ("причина и следствие", r"поэтому|иначе|значит|из-за|приводит|потом\b|а дальше", ["chain", "say"], ["chain", "route", "stairs"]),
+    ("вывод", r"это значит|выходит|получается|\bитог|вот почему|на самом деле", ["say", "rule"], ["verdict", "stack"]),
+    ("пример", r"например|допустим|представь|посчита", ["sum", "spread"], ["sum", "route"]),
+    ("потери", r"теря|слива|упуска|уход(ит|ят)|пропада|срыва", ["gaps", "swap"], ["gaps", "swap", "letters"]),
+    ("хаос, эмоция", r"хаос|сует|бардак|выгора|устал|паник|нерв|стресс|ночам", ["tags"], ["letters", "tags"]),
+    ("команда", r"\b(настрой|сделай|поставь|ставь|возьми|запомни|смотри|начни|попробуй)", ["shout", "plate", "frame"], ["pair", "duo", "neon"]),
 ]
 
 
 def hint(ws, L, n, last, st):
     """что подойдёт этому плану: по речи и длине. Подсказка, а не приказ"""
     C, t, out = rm.catalog(), " ".join(w[2] for w in ws).lower().replace("ё", "е"), []
-    if n == 1: out.append(("первый кадр", ["ladder", "duo"] if st == "calm" else ["hook", "duo"]))
+    if n == 1: out.append(("первый кадр", ["ladder", "duo", "spread"] if st == "calm" else ["hook", "duo", "stack"]))
+    if last and re.search(r"друг|перешл|отправь|сохран|подел", t): out.append(("переслать", ["react"]))
+    if last and re.search(r"урок|гайд|подар|бесплат|шаблон|файл", t): out.append(("подарок, нужна картинка", ["gift"]))
     if last: out.append(("призыв", ["cta", "phone"] if st == "calm" else ["phone", "giant", "cta"]))
     if len(re.findall(r",|\bи\b", t)) >= 3 and L > 2.4: out.append(("перечисление", ["around", "list"] if st == "calm" else ["list", "chain"]))
     if not last:
@@ -215,10 +225,10 @@ def hint(ws, L, n, last, st):
             if re.search(rx.replace("ё", "е"), t): out.append((why, a if st == "calm" else b))
     seen, L2 = set(), []
     for why, F in out:
-        F = [f for f in F if f not in seen and C[f]["min"] <= L + 0.05][:3]; seen |= set(F)
+        F = [f for f in F if f not in seen and C[f]["min"] <= L + 0.05][:4]; seen |= set(F)
         if F: L2.append("%s (%s)" % (", ".join(F), why))
-    if not L2: L2 = ["%s (главная мысль)" % ", ".join([f for f in (["rule", "say", "spaced"] if st == "calm" else ["duo", "badge", "stairs"]) if C[f]["min"] <= L + 0.05][:3])] if L >= 1.8 else []
-    return "; ".join(L2[:4]) or "субтитры"
+    if not L2: L2 = ["%s (главная мысль)" % ", ".join([f for f in (["rule", "say", "spaced"] if st == "calm" else ["duo", "stack", "badge", "stairs"]) if C[f]["min"] <= L + 0.05][:3])] if L >= 1.8 else []
+    return "; ".join(L2[:5]) or "субтитры"
 
 
 def table(reel, W):

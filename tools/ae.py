@@ -182,7 +182,7 @@ def need(r):
 def js(code, **k): return need(run_code(code, **k))
 
 
-LIB = " ".join("$.evalFile(new File(%s));" % jstr(os.path.join(rm.ROOT, "ae", f)) for f in ("core.jsx", "effects.jsx", "modern.jsx", "my-effects.jsx", "plan.jsx") if f != "my-effects.jsx" or os.path.exists(os.path.join(rm.ROOT, "ae", f)))
+LIB = " ".join("$.evalFile(new File(%s));" % jstr(os.path.join(rm.ROOT, "ae", f)) for f in ("core.jsx", "effects.jsx", "modern.jsx", "titles.jsx", "my-effects.jsx", "plan.jsx") if f != "my-effects.jsx" or os.path.exists(os.path.join(rm.ROOT, "ae", f)))
 FIND = """function __comp(n){ var i, it, a = app.project.activeItem; if (n === null) { if (a instanceof CompItem) return a; throw new Error("в нём не открыта ни одна композиция. Открой двойным щелчком ту, где лежит ролик. Проекта ещё нет, есть только видео — python3 tools/new.py имя --style calm --video файл.mp4"); }
   for (i = 1; i <= app.project.numItems; i++) { it = app.project.item(i); if (it instanceof CompItem && (it.name === n || String(it.id) === String(n))) return it; } throw new Error("нет композиции «" + n + "»"); }
 """
@@ -234,8 +234,8 @@ def shots(comp, pairs, res=1, plain=False):
             last = s; time.sleep(0.12)
         if not os.path.exists(p): rm.die(TIRED % ("не отдал кадр %.2f с" % t))
     if plain and blank(pairs[-1][1]):
-        if plain == 2: rm.die(TIRED % "отдаёт пустые кадры")
-        time.sleep(3); return shots(comp, pairs, res, 2)
+        if plain >= 4: rm.die(TIRED % "отдаёт пустые кадры")
+        js("app.purge(PurgeTarget.IMAGE_CACHES); 1"); time.sleep(3 * int(plain)); return shots(comp, pairs, res, int(plain) + 1)   # пустой кадр запоминается в кэше: без очистки повтор вернёт его же
     js("1"); return [p for t, p in pairs]                                                # забрать сообщения, которые пришли, пока кадры рисовались
 
 

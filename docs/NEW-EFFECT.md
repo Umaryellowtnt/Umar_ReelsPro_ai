@@ -75,7 +75,7 @@ FX.headline = function (s) {
 
 Кнопки: `word up / down / left / right`, `char up / down / left / right`, `1by1`, `position bounce`, `scale bounce`. Как каждая двигается: `references/buttons.jpg`. Ключей на текст не ставь.
 
-Похожий эффект проще взять за основу: `ae/effects.jsx` и `ae/modern.jsx`.
+Похожий эффект проще взять за основу: `ae/effects.jsx`, `ae/modern.jsx` и `ae/titles.jsx`.
 
 ## 4. Сверь
 

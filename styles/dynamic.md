@@ -48,7 +48,9 @@
 5. Одна стопка плашек `pills` на ролик.
 6. Конец: `giant` со словом для комментария или `cta`.
 
-Из современных приёмов сюда хорошо встают `duo`, `badge`, `compare`, `formula`, `chain`, `flash`, `chat`, `phone`.
+Из современных приёмов сюда хорошо встают `duo`, `stack`, `swap`, `choice`, `badge`, `letters`, `spread`, `gaps`, `rate`, `sum`, `compare`, `formula`, `chain`, `chat`, `phone`, `react`, `gift`.
+
+Полностью закрывают лицо `verdict`, `route`, `step`, `plusminus`, `tags`, `center`, `neon`, `frame`, `flash`. Таких на 30 секунд две, разных по виду.
 
 ## Числа
 

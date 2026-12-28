@@ -26,7 +26,8 @@ def moments(s):
 
 
 BASE = {"ladder": 1112, "rule": 1219, "number": 1222, "shout": 1222, "spaced": 985, "repeat": 1000, "plate": 1420, "hook": 1130, "pills": 1150, "brackets": 1080, "stairs": 1100, "double": 1070, "pair": 1050, "giant": 1100, "subs": 1062,
-        "duo": 1130, "badge": 1090, "list": 1190, "say": 1120, "chain": 1180, "bubble": 1260, "person": 1290, "compare": 1290}
+        "duo": 1130, "badge": 1090, "list": 1190, "say": 1120, "chain": 1180, "bubble": 1260, "person": 1290, "compare": 1290,
+        "stack": 1130, "swap": 1100, "choice": 1110, "sum": 1130, "gaps": 1180, "rate": 1160, "spread": 1120, "react": 1130, "gift": 1230}
 
 
 def emoji(ch, d):
@@ -35,11 +36,30 @@ def emoji(ch, d):
     out = os.path.join(d, "emoji", "-".join("%x" % ord(c) for c in ch if ord(c) != 0xFE0F) + ".png")
     if os.path.exists(out): return out
     f = "/System/Library/Fonts/Apple Color Emoji.ttc" if rm.MAC else r"C:\Windows\Fonts\seguiemj.ttf"
-    try: F = ImageFont.truetype(f, 160)
+    if rm.MAC and native(ch, out): return out                                          # крупно и без ошибок: составной значок (человек + жест) умеет собрать только сама система
+    z = 160 if rm.MAC else 420
+    try: F = ImageFont.truetype(f, z)
     except Exception: rm.die("нет системного шрифта эмодзи (%s): убери emoji из плана" % f)
-    im = Image.new("RGBA", (320, 320), (0, 0, 0, 0)); ImageDraw.Draw(im).text((60, 60), ch.replace("\ufe0f", ""), font=F, embedded_color=True); b = im.getbbox()
+    im = Image.new("RGBA", (z * 2, z * 2), (0, 0, 0, 0)); ImageDraw.Draw(im).text((z // 3, z // 3), ch.replace("\ufe0f", ""), font=F, embedded_color=True); b = im.getbbox()
     if not b: rm.die("в системном шрифте нет значка «%s», возьми другой" % ch)
-    im = im.crop(b); n = max(im.size); o = Image.new("RGBA", (n, n), (0, 0, 0, 0)); o.paste(im, ((n - im.width) // 2, (n - im.height) // 2)); os.makedirs(os.path.dirname(out), exist_ok=True); o.save(out); return out
+    square(im.crop(b), out); return out
+
+
+def square(im, out):
+    from PIL import Image
+    n = max(im.size); o = Image.new("RGBA", (n, n), (0, 0, 0, 0)); o.paste(im, ((n - im.width) // 2, (n - im.height) // 2)); os.makedirs(os.path.dirname(out), exist_ok=True); o.save(out)
+
+
+def native(ch, out):
+    """нарисовать значок средствами macOS"""
+    import subprocess
+    from PIL import Image
+    os.makedirs(os.path.dirname(out), exist_ok=True); p = out + ".tmp.png"
+    subprocess.run(["osascript", "-l", "JavaScript", os.path.join(rm.ROOT, "tools", "emoji.js"), ch, p], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if not os.path.exists(p): return False
+    im = Image.open(p).convert("RGBA"); im.load(); os.remove(p); b = im.getbbox()
+    if b: square(im.crop(b), out)
+    return bool(b)
 
 
 def ready(S, d):
@@ -59,7 +79,7 @@ def crop_of(s, c, moved=0, area=None):
     w, h = x1 - x0, y1 - y0; x0 = max(0, min(1080 - w, x0 + dx)); y0 = max(0, min(1920 - h, y0 + dy))
     if area:                                                                          # слова не режем краем картинки
         if area[0] < x0 + 8 or area[2] > x0 + w - 8: x0 = max(0, min(1080 - w, (area[0] + area[2]) / 2 - w / 2))
-        if area[3] - area[1] <= h - 56: y0 = max(0, min(1920 - h, max(area[3] + 8 - h, min(y0, area[1] - 48))))     # сверху ещё подпись кадра
+        if area[3] - area[1] <= h - 56: y0 = max(0, min(1920 - h, max(area[3] + (64 if s["fx"] in ("step", "plate", "badge", "sum", "letters", "tags") else 8) - h, min(y0, area[1] - 48))))     # сверху ещё подпись кадра
     return x0, y0, x0 + w, y0 + h
 
 

@@ -76,7 +76,7 @@ RM.audit = function () {
         d = RM.doc(l); if (!RM.allowed(d.font)) out.push(l.name + ": чужой шрифт " + d.font);
         for (k = 0; k < N.length; k++) { p = RM.T(l).property(N[k]); if (p && p.numKeys && l.property("ADBE Effect Parade").numProperties === 0) out.push(l.name + ": ключи руками на тексте"); }
         A = RM.animators(l); for (k = 1; k <= A.numProperties; k++) if (!/^UmarbekScript/.test(A.property(k).name)) out.push(l.name + ": анимация не из UmarbekScript (" + A.property(k).name + ")");
-        if (l.threeDLayer || (l.parent && l.parent.parent)) continue;
+        if (l.threeDLayer || (l.parent && l.parent.parent) || (l.parent && /\u0432\u0438\u0434$/.test(l.parent.name))) continue;
         try { b = RM.compBox(l, (l.inPoint + 2 * l.outPoint) / 3); if (b.x < x0 - 1 || b.x + b.w > x1 + 1) out.push(l.name + ": вылезает за край кадра по ширине"); if ((b.y < y0 || b.y + b.h > y1) && !/\u043F\u043E\u0434\u0441\u043A\u0430\u0437\u043A\u0430$/.test(l.name)) out.push(l.name + ": стоит слишком " + (b.y < y0 ? "высоко" : "низко") + ", его закроет интерфейс соцсети"); } catch (e) {}
     }
     return out;

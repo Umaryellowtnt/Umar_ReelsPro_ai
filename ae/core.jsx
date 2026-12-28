@@ -294,7 +294,7 @@ RM.umarbek = function () {
 RM.animators = function (l) { return l.property("ADBE Text Properties").property("ADBE Text Animators"); };
 // Нажать кнопку на слое. dur — сколько длится появление. mode: "in" (по умолчанию) | "out"
 RM.press = function (l, name, dur, mode) {
-    var S = RM.umarbek(), c = RM.comp, i, n0, r0 = 0, R, go, v, ok = false, bounce = /bounce/.test(name);
+    var S = RM.umarbek(), c = RM.comp, i, n0, r0 = 0, R, go, v, ok = false, bounce = /bounce/.test(name), z0 = bounce ? RM.P(l, "scale").value : null;
     if (!S.B[name]) RM.err("нет такой кнопки: " + name + ". Есть: " + RM.BUTTONS.join(", "));
     if (mode === "out") return RM.pressOut(l, name, dur);
     if (l instanceof TextLayer) n0 = RM.animators(l).numProperties;
@@ -307,6 +307,7 @@ RM.press = function (l, name, dur, mode) {
         ok = bounce ? (RM.P(l, "scale").numKeys > 1 || RM.P(l, "pos").numKeys > 1) : RM.animators(l).numProperties > n0;
     }
     if (!ok) RM.err("кнопка " + name + " не сработала на слое " + l.name);
+    if (bounce && name === "scale bounce" && (Math.abs(z0[0] - 100) > 0.01 || Math.abs(z0[1] - 100) > 0.01)) { R = RM.P(l, "scale"); for (i = 1; i <= R.numKeys; i++) { v = R.keyValue(i); R.setValueAtKey(i, [v[0] * z0[0] / 100, v[1] * z0[1] / 100, v[2]]); } }   // кнопка всегда растит до 100 %, а у картинки свой размер
     if (bounce) { RM.rise(l, dur); R = RM.P(l, "rot"); if (r0) for (i = 1; i <= R.numKeys; i++) R.setValueAtKey(i, R.keyValue(i) + r0); }
     RM.log(name + " " + dur + " → " + l.name); return l;
 };

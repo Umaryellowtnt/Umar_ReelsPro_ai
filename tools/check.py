@@ -29,10 +29,10 @@ def check(d):
         if L < c["min"] - 0.05: E.append("%s %s: сцена %.1f с, а эффекту нужно от %.1f с. Возьми короткий эффект или держи его через склейку: \"plan\": [3, 4]" % (i, f, L, c["min"]))
         if c["style"] in ("calm", "dynamic") and c["style"] != st and not (st == "dynamic" and f in ("number", "card", "widget", "around", "plate", "cta", "spaced")): E.append("%s: эффект %s из стиля %s, а ролик %s. Не смешивай" % (i, f, c["style"], st))
         h = [x for x in s.get("hits") or [] if isinstance(x, (int, float))]
-        if any(b < a - 0.01 for a, b in zip(h, h[1:])) and f in ("pills", "stairs", "phrase", "flash", "offer", "card", "cta", "list", "say", "chain", "chat", "formula"): E.append("%s %s: слова звучат не в том порядке, в каком стоят: %s" % (i, f, " / ".join("%s %.2f" % q for q in zip(w, h))))
+        if any(b < a - 0.01 for a, b in zip(h, h[1:])) and f in ("pills", "stairs", "phrase", "flash", "offer", "card", "cta", "list", "say", "chain", "chat", "formula", "stack", "swap", "letters", "route", "step", "rate", "spread", "sum", "verdict", "plusminus"): E.append("%s %s: слова звучат не в том порядке, в каком стоят: %s" % (i, f, " / ".join("%s %.2f" % q for q in zip(w, h))))
         if h and s["to"] - max(h) < 0.3 and f not in ("flash", "phrase", "repeat", "pills", "spaced"): H.append("%s %s: последнее слово видно только %.2f с" % (i, f, s["to"] - max(h)))
         if s.get("file") and not any(os.path.exists(os.path.join(b, os.path.expanduser(s["file"]))) for b in ("", d, rm.ROOT)): E.append("%s %s: нет файла %s" % (i, f, s["file"]))
-        if c.get("extra", {}).get("file") and not s.get("file"): E.append("%s %s: нужен file — путь к фото или видео" % (i, f))
+        if c.get("extra", {}).get("file") and not s.get("file") and not (f == "tags" and s.get("icons")): E.append("%s %s: нужен file — путь к фото или видео%s" % (i, f, " (или один значок: \"icons\": [\"🤯\"])" if f == "tags" else ""))
         for k, v in dict(c.get("choices", {}), look=["dim", "blur", "bw"]).items():
             if s.get(k) is not None and s[k] not in v: E.append("%s %s: %s бывает %s, а стоит «%s»" % (i, f, k, " | ".join(map(str, v)), s[k]))
         if isinstance(s.get("accent"), str) and s["accent"] not in ACCENTS and not re.match(r"^#[0-9a-fA-F]{6}$", s["accent"]): E.append("%s %s: accent бывает %s или свой цвет вида #RRGGBB, а стоит «%s»" % (i, f, " | ".join(ACCENTS), s["accent"]))
@@ -44,7 +44,7 @@ def check(d):
     n = {}
     for s in mine: n[s["fx"]] = n.get(s["fx"], 0) + 1
     for f, k in n.items():
-        if k > (1 if f in ("ladder", "hook", "around", "giant", "widget") else 3): H.append("эффект «%s» стоит %d раз за ролик — много, замени часть" % (f, k))
+        if k > (1 if f in ("ladder", "hook", "around", "giant", "widget", "neon", "letters", "verdict", "swap", "tags", "frame") else 3): H.append("эффект «%s» стоит %d раз за ролик — много, замени часть" % (f, k))
     if P:
         T = P[-1][1] - P[0][0]; tx = sum(s["to"] - s["from"] for s in mine if s["fx"] != "insert") / T * 100; full = sum(s["to"] - s["from"] for s in mine if resolve.full(s)) / T * 100
         if tx > 72: H.append("эффекты занимают %d%% ролика, оставь больше лица с субтитрами (не больше 70%%)" % tx)

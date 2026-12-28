@@ -79,7 +79,7 @@ FX.duo = function (s) {
 
 // list — заголовок и пункты с цветными точками, каждый на своём слове. kind: dots | plates (пункты на цветных плашках) | glass (на стеклянных). plate: true — заголовок на плашке
 FX.list = function (s) {
-    var w = FX.need(s, 2, "заголовок (или пустая строка) и пункты"), h = FX.hits(s, w.length), n = w.length - 1, K = s.kind || "dots", C = FX.acc(s), bg = FX.bgOf(s, null), col = bg ? s._ink : "#FFFFFF", sh = bg ? false : "soft", step = K === "dots" ? (n > 4 ? 84 : 100) : 104, y0 = -((n - 1) * step) / 2 + (w[0] ? 62 : 0), g = RM.group("группа", s.x || 540, s.y || (bg ? 960 : (w[0] ? 1161 - y0 : 1190)), s.from - 1.2, s.to), i, t, d, L = [], X, mw = 0, T;
+    var w = FX.need(s, 2, "заголовок (или пустая строка) и пункты"), h = FX.hits(s, w.length), n = w.length - 1, K = s.kind || "dots", C = FX.acc(s), bg = FX.bgOf(s, null), col = bg ? s._ink : "#FFFFFF", sh = bg ? false : "soft", step = K === "dots" ? (n > 4 ? 84 : 100) : (n > 3 ? 108 : 124), y0 = -((n - 1) * step) / 2 + (w[0] ? 62 : 0), g = RM.group("группа", s.x || 540, s.y || (bg ? 960 : (w[0] ? 1161 - y0 : 1190)), s.from - 1.2, s.to), i, t, d, L = [], X, mw = 0, T;
     if (w[0]) {
         t = RM.text(w[0], { font: "Semibold", size: s.plate ? 72 : 124, track: -46, color: s.plate ? FX.ink(C) : col, group: g, shadow: s.plate ? false : sh, maxW: 800 });
         if (s.plate) FX.chip(g, t, { h: 104, pad: 26, r: 22, base: 25, color: C, x: 0, y: y0 - 143, from: Math.max(s.from, h[0] - 0.15), to: s.to }); else { RM.place(t, "center", 0, y0 - 136); FX.on(t, "word up", h[0], 1.2, s); }
@@ -178,10 +178,10 @@ FX.person = function (s) {
 
 // compare — две тёмные карточки рядом: значок или число и короткая подпись. icons: ["❌", "💸"] или ["4", "5"]. plates: false — без карточек
 FX.compare = function (s) {
-    var w = FX.need(s, 2, "две короткие подписи"), h = FX.hits(s, 2), I = s.icons || [], F = s.iconFiles || [], np = s.plates === false, g = RM.group("группа", s.x || 540, s.y || 1290, s.from - 0.2, s.to), i, p, t, z, at;
+    var w = FX.need(s, 2, "две короткие подписи"), h = FX.hits(s, 2), I = s.icons || [], F = s.iconFiles || [], np = s.plates === false, no = !(I[0] || I[1] || F[0] || F[1]), g = RM.group("группа", s.x || 540, s.y || 1290, s.from - 0.2, s.to), i, p, t, z, at;
     for (i = 0; i < 2; i++) {
-        at = Math.max(s.from, h[i] - 0.2); p = RM.rect({ w: 418, h: 352, r: 44, color: "#15171C", opacity: np ? 0 : 74, stroke: np ? null : "#4A4F58", strokeW: 2, x: i ? 228 : -228, y: 0, group: g, from: at, to: s.to, name: "карточка " + (i + 1) });
-        t = RM.text(RM.wrap(w[i], { font: "Medium", size: 48, track: -32 }, 340), { font: "Medium", size: 48, track: -32, color: "#FFFFFF", group: p, shadow: np ? "soft" : false, lead: 48, from: at, to: s.to }); RM.place(t, "center", 0, FX.lines(RM.doc(t).text) > 1 ? 88 : 112);
+        at = Math.max(s.from, h[i] - 0.2); p = RM.rect({ w: 418, h: no ? 220 : 352, r: 44, color: "#15171C", opacity: np ? 0 : 74, stroke: np ? null : "#4A4F58", strokeW: 2, x: i ? 228 : -228, y: 0, group: g, from: at, to: s.to, name: "карточка " + (i + 1) });
+        t = RM.text(RM.wrap(w[i], { font: "Medium", size: 48, track: -32 }, 340), { font: "Medium", size: 48, track: -32, color: "#FFFFFF", group: p, shadow: np ? "soft" : false, lead: 48, from: at, to: s.to }); RM.place(t, "center", 0, (FX.lines(RM.doc(t).text) > 1 ? 88 : 112) - (no ? 112 : 0));
         if (F[i]) RM.media(F[i], { w: 140, h: 140, group: p, x: 0, y: -62, from: at, to: s.to, name: "значок " + (i + 1) });
         else if (I[i]) { z = RM.text(String(I[i]), { font: "Semibold", size: 176, track: -50, color: "#FFFFFF", group: p, shadow: np ? "soft" : false, from: at, to: s.to, maxW: 340 }); RM.place(z, "center", 0, 6); }
         FX.pop(p);
