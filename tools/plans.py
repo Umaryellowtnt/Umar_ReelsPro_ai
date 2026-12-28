@@ -43,6 +43,16 @@ def show(comp, on):
     return ae.js(ae.FIND + "(function(){ var c = __comp(%s), i, l, n = 0; for (i = 1; i <= c.numLayers; i++) { l = c.layer(i); if (/^RM\\|/.test(l.comment) && /%s$/.test(l.name)) { l.enabled = %s; l.name = %s; n++; } } return n; })();" % (ae.jstr(comp), " ·спрятан" if on else "", "true" if on else "false", "l.name.replace(/ ·спрятан$/, '')" if on else "l.name + ' ·спрятан'"))
 
 
+def glance(comp, ts, folder):
+    """чистая съёмка в эти секунды, без слоёв системы: (лицо в макете или None, [картинки])"""
+    w, h = ae.js(ae.FIND + "(function(){ var c = __comp(%s); return [c.width, c.height]; })();" % ae.jstr(comp)); P = [(t, os.path.join(folder, "clean_%d.png" % i)) for i, t in enumerate(ts)]; hid = show(comp, False)
+    try: ae.shots(comp, P, max(1, round(min(w, h) / 540)))
+    finally:
+        if hid: show(comp, True)
+    F = [b for b in faces([p for _, p in P]) if b]; x, y = (min(b[0] for b in F), min(b[1] for b in F)) if F else (0, 0)
+    return mock([x, y, max(b[0] + b[2] for b in F) - x, max(b[1] + b[3] for b in F) - y], w, h) if F else None, [p for _, p in P]
+
+
 def look(d):
     from PIL import Image
     f = os.path.join(d, "reel.json"); R = rm.load(f); W = rm.load(os.path.join(d, "words.json"), []); P = resolve.plans(R); fd = os.path.join(d, "frames"); shutil.rmtree(fd, ignore_errors=True)
@@ -76,11 +86,15 @@ def _t(im, text, x, y):
 
 def light(d, reel, t, box):
     """насколько светло на съёмке под рамкой box=[x, y, r, b] (макет 1080×1920) в секунду t: 0–255"""
-    from PIL import Image
     P = resolve.plans(reel); n = next((i for i, (a, b) in enumerate(P) if a <= t < b), None)
     if n is None: return None
     a, b = P[n]; f = os.path.join(d, "frames", "p%02d_%d.jpg" % (n + 1, min(2, max(0, int((t - a) / (b - a) * 3)))))
-    if not os.path.exists(f): return None
+    return lum(f, box) if os.path.exists(f) else None
+
+
+def lum(f, box):
+    """светлота картинки f под рамкой [x, y, r, b]: 0–255"""
+    from PIL import Image
     m = Image.open(f).convert("L"); k = min(m.width / 1080, m.height / 1920); ox, oy = (m.width - 1080 * k) / 2, (m.height - 1920 * k) / 2
     q = [int(ox + box[0] * k), int(oy + box[1] * k), int(ox + box[2] * k), int(oy + box[3] * k)]; q = [max(0, q[0]), max(0, q[1]), min(m.width, max(q[2], q[0] + 1)), min(m.height, max(q[3], q[1] + 1))]
     if q[2] <= q[0] or q[3] <= q[1]: return None

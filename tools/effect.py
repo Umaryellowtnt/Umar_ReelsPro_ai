@@ -11,7 +11,7 @@
 Кадры рядом с образцом кладёт в effect-check/.
 """
 import json, os, sys
-import rm, ae, build
+import rm, ae, build, plans, resolve
 
 
 def listing():
@@ -47,14 +47,21 @@ def main(a):
         if x == "--set" and i + 1 < len(a):
             k, _, v = a[i + 1].partition("="); s[k] = v.split(",") if k in ("small", "tail", "icons") else ({"true": True, "false": False}.get(v, float(v) if v.replace(".", "", 1).isdigit() and k in ("value", "bars", "big", "pair", "gap", "size", "bold", "mark") else v))
     if s.get("tail"): n = len(s["tail"]); z = (s.get("hits") or [at + dur * 0.5])[-1] + 0.45; s["tailHits"] = [round(z + i * max(0.35, (at + dur - z) / n), 2) for i in range(n)]
-    s = build.ready([s], os.path.join(rm.ROOT, "effect-check"))[0]
-    ae.alive(); r = ae.js("""(function(){ %s var p = { comp: %s, root: %s, dir: %s, scenes: [%s] }, c = RM.find(p.comp), used = {}, i, n = 1; for (i = 1; i <= c.numLayers; i++) if (/^RM\\|/.test(c.layer(i).comment)) used[c.layer(i).comment.substr(3)] = 1;
+    d = os.path.join(rm.ROOT, "effect-check"); s = build.ready([s], d)[0]; ae.alive(); own = not resolve.full(s) and fx not in ("around", "bubble", "insert"); face, C = None, []
+    if own:                                                                           # где лицо и светло ли под словами: на съёмке, до того как встанет эффект
+        face, C = plans.glance(comp, [at + dur * q for q in (0.2, 0.5, 0.8)], d)
+        if face and fx != "subs": s["face"] = face
+    r = ae.js("""(function(){ %s var p = { comp: %s, root: %s, dir: %s, scenes: [%s] }, c = RM.find(p.comp), used = {}, i, n = 1; for (i = 1; i <= c.numLayers; i++) if (/^RM\\|/.test(c.layer(i).comment)) used[c.layer(i).comment.substr(3)] = 1;
       while (used["e" + n]) n++; p.scenes[0].id = "e" + n; i = RM.build(p); i.id = "e" + n; return i; })();""" % (ae.LIB, ae.jstr(comp), ae.jstr(rm.ROOT), ae.jstr(rm.ROOT), json.dumps(s, ensure_ascii=False)))
     s["id"] = r["id"]; s.setdefault("hits", [at + 0.1 + i * dur * 0.7 / max(1, len(words)) for i in range(len(words))])
-    d = os.path.join(rm.ROOT, "effect-check"); P = [(t, os.path.join(d, "tmp_%d.png" % i)) for i, t in enumerate(build.moments(s))]; ae.shots(comp, P); ref = rm.opt(a, "--ref"); T = [float(x) for x in rm.opt(a, "--ref-at", "").split(",") if x]
+    q = r["scenes"][0]; A, mv = q.get("area"), q.get("moved") or 0; P = [(t, os.path.join(d, "tmp_%d.png" % i)) for i, t in enumerate(build.moments(s))]; ae.shots(comp, P); ref = rm.opt(a, "--ref"); T = [float(x) for x in rm.opt(a, "--ref-at", "").split(",") if x]
     if ref and len(T) != 4: rm.die("к --ref нужны четыре секунды: --ref-at 7.2,7.5,8.1,9.0")
-    out = build.sheet(s, [p for _, p in P], os.path.join(d, "%s_%s.jpg" % (s["id"], fx)), (os.path.expanduser(ref), T, tuple(float(x) for x in rm.opt(a, "--ref-xy").split(",")) if rm.opt(a, "--ref-xy") else None) if ref else None)
-    for _, p in P: os.remove(p)
+    out = build.sheet(s, [p for _, p in P], os.path.join(d, "%s_%s.jpg" % (s["id"], fx)), (os.path.expanduser(ref), T, tuple(float(x) for x in rm.opt(a, "--ref-xy").split(",")) if rm.opt(a, "--ref-xy") else None) if ref else None, mv, A)
+    if mv: print("· сдвинул на %+d, чтобы не закрывать лицо" % mv)
+    if face and A and A[1] < face[1] + face[3] - 12 and A[3] > face[1] + 12 and A[0] < face[0] + face[2] - 12 and A[2] > face[0] + 12: print("! слова лежат на лице: подбородок на %d, верх слов на %d. Возьми слова короче или другую секунду, где лицо выше%s" % (face[1] + face[3], A[1], ", либо подвинь через --y" if fx in build.BASE else ""))
+    v = plans.lum(C[1], A) if own and A and fx not in build.PLATES and s.get("look") != "dim" else None
+    if v and v > 125: print("! под словами светлая съёмка (%d из 255), белые буквы потеряются: добавь --set look=dim" % v)
+    for p in [p for _, p in P] + C: os.remove(p)
     for x in r["audit"]: print("! " + x)
     print("стоит в «%s» как %s, %.2f–%.2f с. Сравни с образцом: %s\nНе то — убери (--clear %s) и поставь с другими словами или временем" % (comp, s["id"], at, at + dur, rm.rel(out), s["id"]))
 

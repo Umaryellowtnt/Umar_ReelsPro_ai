@@ -1,10 +1,11 @@
 ﻿// plan.jsx — сборка ролика по готовым сценам (их считает tools/resolve.py). Слои сцены помечены, повторная сборка меняет только их.
 RM.has = function (a, v) { for (var i = 0; i < a.length; i++) if (String(a[i]) === String(v)) return true; return false; };
-RM.build = function (plan, only) { app.beginUndoGroup("Reels Montage"); try { return RM.make(plan, only); } finally { app.endUndoGroup(); } };   // вся сборка отменяется одним Cmd+Z
+// Без beginUndoGroup вокруг сборки: кнопки UmarbekScript открывают и закрывают свою группу отмены, наша остаётся сбитой, и после первого рендера AE перестаёт рисовать собранные слова
+RM.build = function (plan, only) { return RM.make(plan, only); };
 RM.make = function (plan, only) {
     var i, s, A, dy, out = [], t0 = new Date().getTime(), c = RM.init(plan.comp, { root: plan.root, dir: plan.dir, fonts: plan.fonts });
     RM.umarbek();
-    if (plan.clear) for (i = c.numLayers; i >= 1; i--) if (/^RM\|/.test(c.layer(i).comment)) { c.layer(i).locked = false; c.layer(i).remove(); }
+    if (plan.clear) { for (i = c.numLayers; i >= 1; i--) if (/^RM\|/.test(c.layer(i).comment)) { c.layer(i).locked = false; c.layer(i).remove(); } RM.sweep(); }
     for (i = 0; i < plan.scenes.length; i++) {
         s = plan.scenes[i]; if (only && only.length && !RM.has(only, s.id)) continue;
         RM.TAG = String(s.id); RM.clear(RM.TAG);

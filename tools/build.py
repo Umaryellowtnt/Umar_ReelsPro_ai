@@ -72,7 +72,7 @@ def sheet(s, pics, out, other=None, moved=0, area=None):
         m = m.crop([int(v) for v in (ox + x0 * k, oy + y0 * k, ox + x1 * k, oy + y1 * k)]); row.append(m.resize((w, int(w * m.height / m.width)), Image.LANCZOS))
     h = row[0].height; ref = rm.strip_of(s["fx"]); R = Image.open(ref).convert("RGB") if ref else None
     if other:                                                                        # такой же по размеру кусок кадра из чужого ролика
-        rx, ry = other[2] or (x0, y0)
+        rx, ry = other[2] or crop_of(s, c)[:2]
         R = Image.new("RGB", (4 * (w + 4), h), (60, 0, 60))
         for i, m in enumerate(rm.grab(other[0], other[1], 1080)):
             if m is None: rm.die("в ролике %s нет секунды %.2f" % (other[0], other[1][i]))

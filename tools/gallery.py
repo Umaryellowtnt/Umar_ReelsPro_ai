@@ -25,7 +25,7 @@ def scene(k, e):
 def main(a):
     if a and a[0] in ("-h", "--help"): print(__doc__); return
     if "--clear" in a:
-        print("убрал композиций: %d" % ae.js("""(function(){ var i, it, n = 0; for (i = app.project.numItems; i >= 1; i--) { it = app.project.item(i); if (it instanceof CompItem && /^RM · /.test(it.name) && it.parentFolder && it.parentFolder.name === "RM · Галерея") { it.remove(); n++; } } for (i = app.project.numItems; i >= 1; i--) { it = app.project.item(i); if (it instanceof FolderItem && it.name === "RM · Галерея" && !it.numItems) it.remove(); } return n; })();""")); return
+        print("убрал композиций: %d" % ae.js("""(function(){ var i, it, n = 0; for (i = app.project.numItems; i >= 1; i--) { it = app.project.item(i); if (it instanceof CompItem && /^RM · /.test(it.name) && it.parentFolder && it.parentFolder.name === "RM · Галерея") { it.remove(); n++; } } for (i = app.project.numItems; i >= 1; i--) { it = app.project.item(i); if (it instanceof FolderItem && it.name === "RM · Галерея" && !it.numItems || it instanceof FootageItem && it.name === "RM · null" && !it.usedIn.length) it.remove(); } return n; })();""")); return
     ft = {k: rm.opt(a, "--" + k) for k in ("main", "script") if "--" + k in a}; C = rm.catalog(); only = [x for x in a if not x.startswith("-") and x not in ft.values()]; ft = ft or None; bad = [x for x in only if x not in C]
     if bad: rm.die("нет эффектов: " + ", ".join(bad))
     d = os.path.join(rm.ROOT, "effect-check", "gallery"); done = []; W = "RM · сборка галереи"

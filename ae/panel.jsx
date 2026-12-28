@@ -9,7 +9,7 @@
     function comp() { var c = app.project.activeItem; if (!(c instanceof CompItem)) throw new Error("Открой композицию с роликом и поставь ползунок туда, где начинается сцена"); return c; }
     function scenes(c) { var o = {}, k; for (k = 1; k <= c.numLayers; k++) if (/^RM\|/.test(c.layer(k).comment)) o[c.layer(k).comment.substr(3)] = 1; return o; }
     function marks(c, a, b) { var m = c.markerProperty, o = [], k; for (k = 1; m && k <= m.numKeys; k++) if (m.keyTime(k) >= a - 0.001 && m.keyTime(k) < b) o.push(m.keyTime(k)); return o; }
-    function guard(fn, name) { return function () { app.beginUndoGroup(name); try { fn(); } catch (e) { alert(String(e.message || e).replace(/^RM: /, ""), "Reels Montage"); } app.endUndoGroup(); }; }
+    function guard(fn, name) { return function () { try { fn(); } catch (e) { alert(String(e.message || e).replace(/^RM: /, ""), "Reels Montage"); } }; }
     function fill() { var st = STYLE[ui.style.selection.index][0], k, it; ui.fx.removeAll(); K = []; for (k in E) if (E.hasOwnProperty(k) && (E[k].style === st || E[k].style === "any") && k !== "subs") { it = ui.fx.add("item", E[k].name); K.push(k); } ui.fx.selection = 0; }
     function pick() {
         if (!ui.fx.selection) return; var e = E[K[ui.fx.selection.index]], s = "", j, x;

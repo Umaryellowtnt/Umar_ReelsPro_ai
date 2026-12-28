@@ -39,7 +39,7 @@ RM.mark = function (l, name) { l.name = "RM · " + (RM.TAG ? RM.TAG + " · " : "
 RM.clear = function (tag) {                                                          // убрать только то, что ставила библиотека в этой сцене
     var c = RM.comp, i, n = 0, l;
     for (i = c.numLayers; i >= 1; i--) { l = c.layer(i); if (l.comment === "RM|" + tag) { l.locked = false; l.remove(); n++; } }
-    return n;
+    if (n) RM.sweep(); return n;
 };
 RM.snap = function (t) { var f = RM.comp.frameDuration; return Math.round(t / f) * f; };   // ровно на кадр, иначе текст задержится на кадр после склейки
 RM.trim = function (l, a, b) {                                                        // сначала начало, потом конец: AE сдвигает конец вслед за началом
@@ -88,11 +88,14 @@ RM.font = function (role) {
     return { ps: RM.F.main.ps(w, it), k: RM.F.main.k };
 };
 
+// Нуль. Источник у каждого свой: подменить его общим и удалить старый нельзя, после первого же рендера AE теряет такой нуль, и слова пропадают из кадра.
+// Лишние источники убирает RM.sweep, когда их слои уже удалены
+RM.addNull = function () { var n = RM.comp.layers.addNull(); n.source.name = "RM · null"; return n; };
+RM.sweep = function () { var i, it; for (i = app.project.numItems; i >= 1; i--) { it = app.project.item(i); if (it.name === "RM · null" && it instanceof FootageItem && !it.usedIn.length) it.remove(); } };
+
 // ───────── группа: пустой слой, который держит всю связку и чуть дышит ─────────
 RM.group = function (name, x, y, a, b, o) {
-    o = o || {}; var c = RM.comp, n = c.layers.addNull(), i, it, shared = null, src = n.source, k = 100 * RM.K * (o.scale || 1), p = RM.pt(x, y);
-    for (i = 1; i <= app.project.numItems; i++) { it = app.project.item(i); if (it.name === "RM · null" && it !== src && it instanceof FootageItem) { shared = it; break; } }
-    if (shared) { try { n.replaceSource(shared, false); src.remove(); } catch (e) {} } else src.name = "RM · null";
+    o = o || {}; var n = RM.addNull(), k = 100 * RM.K * (o.scale || 1), p = RM.pt(x, y);
     RM.mark(n, name || "group"); RM.trim(n, a, b); RM.P(n, "anchor").setValue([0, 0]); RM.P(n, "pos").setValue(p); RM.P(n, "scale").setValue([k, k]); n.label = 9;
     if (o.breathe) RM.P(n, "scale").expression = "s = linear(time, inPoint, outPoint, " + (o.breathe[0] / 100) + ", " + (o.breathe[1] / 100) + "); value * s;";
     if (o["float"] !== false) RM.P(n, "pos").expression = "value + [Math.sin(time * 1.6) * " + (3 * RM.K).toFixed(2) + ", Math.cos(time * 1.25) * " + (3 * RM.K).toFixed(2) + "];";
