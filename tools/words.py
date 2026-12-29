@@ -32,7 +32,19 @@ def listen(x, model, lang="ru"):
     except Exception: pass
     m = WhisperModel({"large-v3-turbo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo"}.get(model, model), device="cpu", compute_type="int8"); p = float(np.abs(x).max() or 1)
     S, _ = m.transcribe(x / p * 0.9, language=lang, word_timestamps=True, condition_on_previous_text=False, beam_size=5)
-    return [[round(w.start, 3), round(w.end, 3), w.word.strip()] for s in S for w in (s.words or []) if w.word.strip()]
+    return tidy([[round(w.start, 3), round(w.end, 3), w.word.strip()] for s in S for w in (s.words or []) if w.word.strip()])
+
+
+def tidy(W):
+    """склеить куски одного слова («из» + «-за», «3» + «.0») и убрать титры, которые распознавание дописывает в тишине"""
+    o = []
+    for w in W:
+        if o and re.match(r"^[-.,]\w", w[2]): o[-1][2] += w[2]; o[-1][1] = max(o[-1][1], w[1])
+        else: o.append(w)
+    for i, w in enumerate(o):
+        if i >= len(o) - 8 and re.match(r"(?i)^(корректор|редактор)$", w[2]) and re.search(r"(?i)егоров|синецк|семкин|субтитр", " ".join(q[2] for q in o[i:])): return o[:i]
+        if i >= len(o) - 8 and re.match(r"(?i)^(субтитры|продолжение)$", w[2]) and re.match(r"(?i)^(сделал|создавал|подогнал|следует)", (o[i + 1][2] if i + 1 < len(o) else "")): return o[:i]
+    return o
 
 
 def srt(path):

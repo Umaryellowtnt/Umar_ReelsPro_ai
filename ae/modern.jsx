@@ -35,7 +35,7 @@ FX.look = function (s) {
 // Где стоят слова сцены (в макете 1080×1920): рамка, самое крупное слово и высота для бегущей строки
 FX.area = function (tag) {
     var c = RM.comp, i, l, b, o = null, best = null, y, z, p, q, g, k, ty = 0; for (i = 1; i <= c.numLayers; i++) {
-        l = c.layer(i); if (l.comment !== "RM|" + tag || !(l instanceof TextLayer) || !l.enabled || / · контур$/.test(l.name)) continue; p = RM.P(l, "pos").value; q = RM.P(l, "anchor").value;
+        l = c.layer(i); if (l.comment !== "RM|" + tag || !(l instanceof TextLayer) || !l.enabled || / · (контур|свет)$/.test(l.name)) continue; p = RM.pos(l); q = RM.P(l, "anchor").value;
         if (l.parent && l.parent.parent) { g = l.parent.parent; k = RM.P(g, "scale").valueAtTime(l.inPoint, true)[0] / 100; b = FX.deep(l, g, k); y = b.base; } else { b = RM.compBox(l, (l.inPoint + 2 * l.outPoint) / 3); k = l.parent ? RM.P(l.parent, "scale").valueAtTime(l.inPoint, true)[0] / 100 : RM.K; y = (l.parent ? RM.P(l.parent, "pos").valueAtTime(l.inPoint, true)[1] : 0) + (p[1] - q[1]) * (l.parent ? k : 1); }
         b = { x: (b.x - RM.OX) / RM.K, y: (b.y - RM.OY) / RM.K, w: b.w / RM.K, h: b.h / RM.K, l: l }; z = RM.size(l) * k / RM.K; y = (y - RM.OY) / RM.K; ty = Math.max(ty, y + Math.max(92, 0.24 * z + 54)); b.z = z;
         if (!best || z * b.w > best.z * best.w) best = b; o = o ? { x: Math.min(o.x, b.x), y: Math.min(o.y, b.y), r: Math.max(o.r, b.x + b.w), b: Math.max(o.b, b.y + b.h) } : { x: b.x, y: b.y, r: b.x + b.w, b: b.y + b.h };
@@ -43,7 +43,7 @@ FX.area = function (tag) {
     if (o) { o.best = best; o.tail = ty; } return o;
 };
 FX.deep = function (l, g, k) {                                                        // слово лежит на плашке, плашка в группе: складываем оба сдвига
-    var b = RM.box(l), p = RM.P(l, "pos").value, a = RM.P(l, "anchor").value, q = RM.P(l.parent, "pos").valueAtTime(l.outPoint - 0.05, true), o = RM.P(g, "pos").valueAtTime(l.inPoint, true), pa = RM.P(l.parent, "anchor").value;
+    var b = RM.box(l), p = RM.pos(l), a = RM.P(l, "anchor").value, q = RM.P(l.parent, "pos").valueAtTime(l.outPoint - 0.05, true), o = RM.P(g, "pos").valueAtTime(l.inPoint, true), pa = RM.P(l.parent, "anchor").value;
     return { x: o[0] + (q[0] - pa[0] + p[0] + b.x - a[0]) * k, y: o[1] + (q[1] - pa[1] + p[1] + b.y - a[1]) * k, w: b.w * k, h: b.h * k, base: o[1] + (q[1] - pa[1] + p[1] - a[1]) * k };
 };
 // tail — титр стоит, а под ним в одном месте бежит остальная речь: мелко, ровно, без анимации. tailStyle: "[" — в скобках цвета акцента, "spaced" — вразрядку

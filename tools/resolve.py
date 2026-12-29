@@ -9,11 +9,11 @@
 Всё, что не занято сценами, само закрывается субтитрами (в reel.json "subs": false — выключить).
 """
 import difflib, hashlib, json, os, re
-import rm
+import rm, vary
 
 SHORT = set("и в на с к а но не что за по из у о от до для это ты я мы он она они вы же ли бы то как где кто так ну да со во об при".split())
 FULL = {"card", "widget", "phrase", "flash", "lockup", "poster", "offer", "price", "photo", "chat", "tile", "phone", "formula",
-        "center", "tags", "route", "step", "plusminus", "neon", "verdict", "frame"}   # закрывают весь кадр
+        "center", "nodes", "tags", "route", "step", "plusminus", "neon", "verdict", "frame"}   # закрывают весь кадр
 SILENT = {"around", "person", "chat", "bubble", "phone", "tile", "tags"}                     # их слова не обязаны звучать в речи
 QUIET = SILENT | {"widget", "insert", "photo"}                                       # остаток речи под ними не показываем и не требуем
 TAIL = {"duo", "badge", "list", "say", "rule", "ladder", "number", "shout", "hook", "pair", "brackets", "stairs", "double", "giant", "pills", "chain", "formula", "plate", "cta", "compare", "person", "card", "tile", "stack", "choice", "swap"}
@@ -131,6 +131,8 @@ def build(reel, W):
         elif s.get("fx") == "spaced": s["hits"] = [s["from"]]
         elif s.get("fx") in ("widget", "photo", "insert") and not s.get("say"): s["hits"] = [s["from"] + 0.1]
         elif w: s["hits"] = hits(s, W, "hits", w, s.get("say"), err)
+        if reel.get("vary") and full(s) and "from" not in src and s.get("hits") and not s.get("small") and s["fx"] != "chat" and min(s["hits"]) - s["from"] > 1:      # пустую карточку до первого слова никто не ждёт: пусть пока будет лицо
+            s["from"] = round(max(s["from"], min(min(s["hits"]) - 0.55, s["to"] - rm.catalog().get(s["fx"], {}).get("min", 1))), 3)
         if s.get("small"): s["smallHits"] = hits(s, W, "smallHits", s["small"], s.get("saySmall"), err)
         if s.get("number") and "numberHit" not in s:
             k = find(W, s.get("sayNumber") or s["number"], next((k for k, x in enumerate(W) if at(x) >= s["from"]), len(W)), s["to"]); s["numberHit"] = round(W[k][0], 3) if k is not None else s["from"] + 0.4
@@ -169,7 +171,7 @@ def build(reel, W):
         if full(s) or s["fx"] in ("around", "bubble", "insert", "subs") or any(a <= s["from"] + 0.02 and s["to"] <= b + 0.02 for a, b in broll): continue
         f = face(reel, s["from"], s["to"])
         if f: s["face"] = f
-    return out, err
+    vary.cast(out, reel.get("vary"), reel); return out, err
 
 
 def subs_y(reel, n):
@@ -203,32 +205,40 @@ CUES = [                                                                        
     ("плюсы и минусы", r"\bплюс|минус|\bзато\b|преимуществ|недостат", ["plusminus"], ["plusminus", "compare"]),
     ("ошибка или запрет", r"ошибк|нельзя|неправильн|хватит|убер|забудь|перестан|не надо", ["plate", "shout"], ["pair", "badge", "hook"]),
     ("чужие слова", r"спрос|пиш[еу]т|написал|говорят|сказал|отвеча", ["bubble", "chat"], ["bubble", "chat"]),
-    ("причина и следствие", r"поэтому|иначе|значит|из-за|приводит|потом\b|а дальше", ["chain", "say"], ["chain", "route", "stairs"]),
+    ("причина и следствие", r"поэтому|иначе|значит|из-за|приводит|потом\b|а дальше", ["chain", "nodes", "say"], ["nodes", "chain", "route", "stairs"]),
     ("вывод", r"это значит|выходит|получается|\bитог|вот почему|на самом деле", ["say", "rule"], ["verdict", "stack"]),
     ("пример", r"например|допустим|представь|посчита", ["sum", "spread"], ["sum", "route"]),
+    ("условия, груз, что на тебе висит", r"хочет|должен|надо\b|требу|весь день|кажд\w+ день", ["nodes", "say"], ["nodes", "stack"]),
     ("потери", r"теря|слива|упуска|уход(ит|ят)|пропада|срыва", ["gaps", "swap"], ["gaps", "swap", "letters"]),
     ("хаос, эмоция", r"хаос|сует|бардак|выгора|устал|паник|нерв|стресс|ночам", ["tags"], ["letters", "tags"]),
     ("команда", r"\b(настрой|сделай|поставь|ставь|возьми|запомни|смотри|начни|попробуй)", ["shout", "plate", "frame"], ["pair", "duo", "neon"]),
 ]
 
 
-def hint(ws, L, n, last, st):
-    """что подойдёт этому плану: по речи и длине. Подсказка, а не приказ"""
+def picks(ws, L, n, last, st, V=None):
+    """[(эффект, почему)] для плана: по речи и длине"""
     C, t, out = rm.catalog(), " ".join(w[2] for w in ws).lower().replace("ё", "е"), []
-    if n == 1: out.append(("первый кадр", ["ladder", "duo", "spread"] if st == "calm" else ["hook", "duo", "stack"]))
+    if n == 1: out.append(("первый кадр", [f for f in (["ladder", "duo", "spread", "number", "choice"] if st == "calm" else vary.OPEN) if f not in ((V or {}).get("open") or [])]))
     if last and re.search(r"друг|перешл|отправь|сохран|подел", t): out.append(("переслать", ["react"]))
     if last and re.search(r"урок|гайд|подар|бесплат|шаблон|файл", t): out.append(("подарок, нужна картинка", ["gift"]))
-    if last: out.append(("призыв", ["cta", "phone"] if st == "calm" else ["phone", "giant", "cta"]))
+    if last: out.append(("призыв", ["cta", "phone", "code"] if st == "calm" else ["code", "phone", "giant", "cta"]))
     if len(re.findall(r",|\bи\b", t)) >= 3 and L > 2.4: out.append(("перечисление", ["around", "list"] if st == "calm" else ["list", "chain"]))
     if not last:
         for why, rx, a, b in CUES:
-            if re.search(rx.replace("ё", "е"), t): out.append((why, a if st == "calm" else b))
+            if re.search(rx.replace("ё", "е"), t): out.append((why, a if st == "calm" else b if st == "dynamic" else list(dict.fromkeys(b + a))))
     seen, L2 = set(), []
     for why, F in out:
-        F = [f for f in F if f not in seen and C[f]["min"] <= L + 0.05][:4]; seen |= set(F)
-        if F: L2.append("%s (%s)" % (", ".join(F), why))
-    if not L2: L2 = ["%s (главная мысль)" % ", ".join([f for f in (["rule", "say", "spaced"] if st == "calm" else ["duo", "stack", "badge", "stairs"]) if C[f]["min"] <= L + 0.05][:3])] if L >= 1.8 else []
-    return "; ".join(L2[:5]) or "субтитры"
+        F = vary.fresh([f for f in F if f not in seen and C[f]["min"] <= L + 0.05], V)[:4]; seen |= set(F)
+        L2 += [(f, why) for f in F]
+    if not L2 and L >= 1.8: L2 = [(f, "главная мысль") for f in vary.fresh([f for f in (["rule", "say", "spaced"] if st == "calm" else ["duo", "stack", "badge", "stairs"] + (["say", "shout", "rule"] if st == "wow" else [])) if C[f]["min"] <= L + 0.05], V)[:3]]
+    return L2
+
+
+def hint(ws, L, n, last, st, V=None):
+    """подсказка строкой, а не приказ"""
+    G = {}
+    for f, why in picks(ws, L, n, last, st, V): G.setdefault(why, []).append(f)
+    return "; ".join("%s (%s)" % (", ".join(F), why) for why, F in list(G.items())[:5]) or "субтитры"
 
 
 def table(reel, W):
@@ -238,5 +248,5 @@ def table(reel, W):
         ws = [w for w in W if a <= at(w) < b]
         L.append("план %-2d  %6.2f–%-6.2f (%.1f с)  %s" % (n + 1, a, b, b - a, " ".join(w[2] for w in ws) or "—"))
         L.append("         " + "  ".join("%s %.2f" % (w[2], w[0]) for w in ws))
-        if ws: L.append("         подойдёт: " + hint(ws, b - a, n + 1, n == len(P) - 1, reel.get("style", "calm")))
+        if ws: L.append("         подойдёт: " + hint(ws, b - a, n + 1, n == len(P) - 1, reel.get("style", "calm"), reel.get("vary")))
     return "\n".join(L) + "\n\n«Подойдёт» — подсказка по речи и длине, а не приказ. Эффект нужен примерно каждому второму плану, на остальных лицо с субтитрами."

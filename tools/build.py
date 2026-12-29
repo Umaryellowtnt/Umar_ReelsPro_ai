@@ -7,7 +7,7 @@
 Слои человека не трогаются: сборка ставит и убирает только свои (они называются «UR · …»).
 """
 import json, os, shutil, sys
-import rm, ae, check, plans, resolve
+import rm, ae, check, plans, resolve, vary
 
 W = 460
 
@@ -27,7 +27,7 @@ def moments(s):
 
 BASE = {"ladder": 1112, "rule": 1219, "number": 1222, "shout": 1222, "spaced": 985, "repeat": 1000, "plate": 1420, "hook": 1130, "pills": 1150, "brackets": 1080, "stairs": 1100, "double": 1070, "pair": 1050, "giant": 1100, "subs": 1062,
         "duo": 1130, "badge": 1090, "list": 1190, "say": 1120, "chain": 1180, "bubble": 1260, "person": 1290, "compare": 1290,
-        "stack": 1130, "swap": 1100, "choice": 1110, "sum": 1130, "gaps": 1180, "rate": 1160, "spread": 1120, "react": 1130, "gift": 1230}
+        "stack": 1130, "swap": 1100, "choice": 1110, "sum": 1130, "gaps": 1180, "rate": 1160, "spread": 1120, "react": 1130, "gift": 1230, "code": 1153}
 
 
 def emoji(ch, d):
@@ -177,6 +177,7 @@ def main(a):
     else: B = {"scenes": now, "look": [s["id"] for s in todo], "last": L}
     B["audit"] = r["audit"]; B["base"] = resolve.base(R); rm.save(os.path.join(d, "built.json"), B)
     f = os.path.join(d, "review.json"); V = rm.load(f, {}); rm.save(f, {k: v for k, v in V.items() if v.get("ok") or only and v.get("id") not in only})     # «не совпало» снимаем: собрано заново, смотри снова
+    if not only: vary.remember(name, S, R)
     if os.environ.get("RM_REST"): ae.rest()
     print("\nДальше: открой каждую картинку, сравни нижний ряд с верхним и запиши вердикт. Что смотреть, подскажет:\n  python3 tools/next.py %s" % name)
 

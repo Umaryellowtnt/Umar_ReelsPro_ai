@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """learn.py — изучить образец до первого ролика: посмотреть, ответить, повторить три эффекта один в один.
 
-  python3 tools/learn.py calm                              что открыть и на что ответить (стиль calm или dynamic)
+  python3 tools/learn.py calm                              что открыть и на что ответить (стиль wow, calm или dynamic)
   python3 tools/learn.py calm --answers "ответ 1" "ответ 2" "ответ 3" "ответ 4"
   python3 tools/learn.py calm --ok rule "что совпало"      сверил свою сборку с образцом
   python3 tools/learn.py calm --fix rule "что не так"      не совпало: собрать заново и смотреть снова
@@ -12,6 +12,11 @@ import rm
 
 F = os.path.join(rm.ROOT, "my-study.json")
 LESSON = {
+    "wow": {"see": ["references/sheets/r07_1.jpg", "references/sheets/r08_2.jpg", "references/buttons.jpg"], "video": "references/r07-dynamic.mp4", "read": "styles/wow.md", "fx": ["duo", "swap", "stairs"], "ask": [
+        ("Какое огромное слово стоит в хуке r07?", r"дедлайн|deadlin"),
+        ("Какая цифра стоит на стикере рядом со словом «ключи»?", r"3|три"),
+        ("Что стоит по бокам от лица ближе к концу r08, рядом с числом 12?", r"слов|назван|анимац|scale|bounce|word|char"),
+        ("Чем на buttons.jpg отличается char up от word up?", r"букв")]},
     "calm": {"see": ["references/sheets/r08_1.jpg", "references/sheets/r08_2.jpg"], "video": "references/r08-calm.mp4", "read": "styles/calm.md", "fx": ["rule", "number", "plate"], "ask": [
         ("Какое слово в самом первом титре написано рукописным?", r"час"),
         ("Какого цвета самое крупное слово в титре «правило экономит время»?", r"зел"),

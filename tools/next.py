@@ -31,7 +31,7 @@ def state(d):
         for k, w in fix: print("✗ %s: %s" % (k, w))
         return "исправь эти сцены в reels/%s/reel.json и собери заново: python3 tools/build.py %s --only %s" % (n, n, ",".join(k for k, _ in fix)), False
     if left:
-        k = left[0]; s = by[k]
+        k = left[0]; s = by[k]; mv = "\n  ! движение и место тут нарочно не как на образце: %s%s. Сверяй размер, шрифт и мягкость, а не направление" % (s.get("move") or "как есть", ", слова " + {"left": "слева", "right": "справа"}[s["side"]] if s.get("side") in ("left", "right") else "") if s.get("move") or s.get("side") else ""
         return ("осталось посмотреть: %s\nОткрой картинку reels/%s/check/%s.jpg (%s, «%s»). Сверху образец, снизу наш кадр. Сверь:\n"
                 "  1. размер и место: слова занимают столько же кадра, ничего не вылезло за край и не слиплось\n"
                 "  2. мягкость: слово появляется размытым и по частям, на последнем кадре стоит чётко\n"
@@ -39,9 +39,9 @@ def state(d):
                 "  4. ни одна буква не лежит на губах, подбородке и глазах. Лежит — добавь сцене \"y\" побольше\n"
                 "  5. смысл: крупно стоит главное слово фразы\n"
                 "Совпало:    python3 tools/next.py %s --ok %s \"что именно совпало\"\n"
-                "Не совпало: python3 tools/next.py %s --fix %s \"что не так\"") % (", ".join(left), n, k, s["fx"], " / ".join(map(str, s.get("words") or [])), note(s["fx"]), n, k, n, k), False
+                "Не совпало: python3 tools/next.py %s --fix %s \"что не так\"") % (", ".join(left), n, k, s["fx"], " / ".join(map(str, s.get("words") or [])), note(s["fx"]) + mv, n, k, n, k), False
     if not V.get("sheet:" + resolve.key({"s": now}), {}).get("ok"):
-        return ("все сцены сверены. Теперь ролик целиком: открой reels/%s/check/sheet.jpg. Одинаковые эффекты не идут подряд, лица больше, чем карточек, текст не прыгает по высоте?\n"
+        return ("все сцены сверены. Теперь ролик целиком: открой reels/%s/check/sheet.jpg. Представь, что видишь его впервые: сцены разные, текст стоит и двигается по-разному, есть хотя бы два момента, где хочется пересмотреть, лица больше, чем карточек?\n"
                 "Да: python3 tools/next.py %s --ok sheet \"как смотрится ролик целиком\"") % (n, n), False
     return ("готово. Покажи человеку reels/%s/check/sheet.jpg, попроси включить ролик в After Effects и назвать правки.\n"
             "Каждую правку запиши: python3 tools/note.py \"что не понравилось → как надо\"\nРендер только по его просьбе: python3 tools/final.py %s ролик.mp4") % (n, n), True

@@ -32,7 +32,7 @@ FX.stack = function (s) {
     }
     B = FX.bounds(L); FX.shift(L, 0, -(B.top + B.bottom) / 2 + 20); FX.middle(g, L, 0, 900);
     for (i = 0; i < n; i++) { if (K[i] === "accent" && s.accent !== "white") FX.live(L[i], s.accent || "coral"); FX.on(L[i], "word up", h[i], K[i] === "spaced" ? 0.8 : 1.15, s, 0.48); }
-    for (i = 0; i < n; i++) if (K[i] === "accent") L[i].moveAfter(L[n - 1]); return g;
+    for (i = 0; i < n; i++) if (K[i] === "accent" && i < n - 1) L[i].moveAfter(L[n - 1]); return g;
 };
 
 // swap — подмена: фраза в три строки, потом каждая строка сменяется новой на том же месте. words: три строки первой фразы и три второй
@@ -94,7 +94,7 @@ FX.letters = function (s) {
 
 // route — маршрут: фразы разложены на большом поле, камера едет от одной к другой по пунктиру. icons — значок над каждой фразой, mark — номер строки на плашке
 FX.route = function (s) {
-    var w = FX.need(s, 2, "от двух до шести фраз"), n = Math.min(6, w.length), h = FX.hits(s, n), bg = FX.bgOf(s, "#242424"), col = bg ? s._ink : "#FFFFFF", g = RM.group("вид", 540, 960, s.from, s.to, { "float": false }), F = s.iconFiles || [], P = [[0, 0], [560, 1130], [-420, 2160], [380, 3240], [-520, 4260], [240, 5340]], i, l, t, B = [], m, p = RM.P(g, "pos"), a, b, at, k = RM.K, d, y0;
+    var w = FX.need(s, 2, "от двух до шести фраз"), n = Math.min(6, w.length), h = FX.hits(s, n), bg = FX.bgOf(s, "#242424"), col = bg ? s._ink : "#FFFFFF", g = RM.group("вид", 540, 960, s.from, s.to, { "float": false }), F = s.iconFiles || [], P = [[0, 0], [560, 1130], [-420, 2160], [380, 3240], [-520, 4260], [240, 5340]], i, l, t, B = [], m, p = RM.P(g, "pos"), a, b, at, k = RM.K, d, y0, m0, m1, end = s.from;
     RM.comp.motionBlur = true;
     for (i = 0; i < n; i++) {
         t = RM.wrap(w[i], { font: "Semibold", size: 82, track: -42 }, 660); l = RM.text(t, { font: "Semibold", size: 82, track: -42, lead: 78, color: col, group: g, shadow: false, name: "фраза " + (i + 1) }); d = FX.lines(t); y0 = P[i][1] - (d - 1) * 39 + 28 + (F[i] ? 46 : 0); RM.place(l, "center", P[i][0], y0); B.push(FX.gbox(l));
@@ -102,9 +102,9 @@ FX.route = function (s) {
         if (F[i]) { m = RM.media(F[i], { w: 124, h: 124, group: g, x: P[i][0], y: B[i].top - 58, from: Math.max(s.from, h[i] - 0.15), to: s.to, name: "значок " + (i + 1) }); FX.pop(m); m.motionBlur = true; B[i].top -= 122; }
     }
     for (i = 1; i < n; i++) {
-        a = B[i - 1]; b = B[i]; at = Math.max(s.from, h[i] - 0.62); var ax = (a.x + a.r) / 2, ay = a.bottom + 34, bx = (b.x + b.r) / 2, by = b.top - 30, dy = by - ay;
-        l = RM.curve({ pts: [[ax, ay], [(ax + bx) / 2 + (bx > ax ? 90 : -90), ay + dy * 0.5], [bx, by]], tout: [[0, dy * 0.26], [(bx - ax) * 0.16, dy * 0.2], [0, 0]], tin: [[0, 0], [-(bx - ax) * 0.16, -dy * 0.2], [0, -dy * 0.26]], color: col, w: 4, dash: [15, 13], opacity: 62, group: g, from: at, to: s.to, draw: [at, at + 0.6], name: "маршрут " + i }); l.motionBlur = true;
-        FX.goPos(p, h[i] - 0.5, [p.value[0], p.value[1]], h[i] + 0.16, RM.pt(540 - P[i][0], 960 - P[i][1]));
+        a = B[i - 1]; b = B[i]; m0 = RM.snap(Math.max(end + 0.04, h[i] - 0.8)); m1 = RM.snap(Math.max(m0 + 0.3, Math.min(s.to, h[i] + 0.3))); at = Math.max(s.from, m0 - 0.05); var ax = (a.x + a.r) / 2, ay = a.bottom + 34, bx = (b.x + b.r) / 2, by = b.top - 30, dy = by - ay;
+        l = RM.curve({ pts: [[ax, ay], [(ax + bx) / 2 + (bx > ax ? 90 : -90), ay + dy * 0.5], [bx, by]], tout: [[0, dy * 0.26], [(bx - ax) * 0.16, dy * 0.2], [0, 0]], tin: [[0, 0], [-(bx - ax) * 0.16, -dy * 0.2], [0, -dy * 0.26]], color: col, w: 4, dash: [15, 13], opacity: 62, group: g, from: at, to: s.to, draw: [at, at + 0.9], name: "маршрут " + i }); l.motionBlur = true;
+        FX.goPos(p, m0, RM.pt(540 - P[i - 1][0], 960 - P[i - 1][1]), m1, RM.pt(540 - P[i][0], 960 - P[i][1])); end = m1;     // прошлое место считаем сами: p.value зависит от того, где стоит ползунок
     }
     return g;
 };

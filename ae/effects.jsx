@@ -15,7 +15,7 @@ FX.hits = function (s, n) {                                                     
 };
 FX.on = function (l, btn, hit, dur, s, lead) { RM.trim(l, hit - (lead === undefined ? FX.LEAD : lead), s.to); RM.press(l, btn, dur); return RM.gate(l, s.from); };
 FX.hard = function (l, a, b) { return RM.trim(l, a, b); };                            // без анимации: ровно на слове
-FX.gbox = function (l) { var b = RM.box(l), p = RM.P(l, "pos").value, a = RM.P(l, "anchor").value; return { x: p[0] + b.x - a[0], r: p[0] + b.r - a[0], top: p[1] + b.y - a[1], bottom: p[1] + b.b - a[1], w: b.w }; };
+FX.gbox = function (l) { var b = RM.box(l), p = RM.pos(l), a = RM.P(l, "anchor").value; return { x: p[0] + b.x - a[0], r: p[0] + b.r - a[0], top: p[1] + b.y - a[1], bottom: p[1] + b.b - a[1], w: b.w }; };
 FX.bounds = function (L) { var i, b, o = null; for (i = 0; i < L.length; i++) { if (!L[i]) continue; b = FX.gbox(L[i]); if (!o) o = b; else o = { x: Math.min(o.x, b.x), r: Math.max(o.r, b.r), top: Math.min(o.top, b.top), bottom: Math.max(o.bottom, b.bottom) }; } o.w = o.r - o.x; return o; };
 // Мелкая строка a садится на строчные буквы крупного слова b. Под ней цифра, заглавная или «б, ё, й, ф» — встаёт выше них, иначе слипнутся
 FX.sit = function (a, b, side, x, gap) {
@@ -190,7 +190,7 @@ FX.around = function (s) {
         p = P[O[i]]; l = RM.text(w[i], { font: "Medium", size: 34, color: "#FFFFFF", align: p[2], group: g, shadow: "small", maxW: 330 }); RM.place(l, p[2], p[0] - 540, p[1] - 960 + 12);
         RM.trim(l, h[i] - 0.4, s.to); if (hold > 2.6) RM.press(l, p[3], 1.2, "out"); RM.press(l, p[3], Math.min(2, hold * 0.5)); RM.gate(l, s.from);
     }
-    if (s.number) { n = RM.text(s.number, { font: "Semibold", size: 198, track: -60, color: "cream", group: g, maxW: 620 }); RM.place(n, "center", 0, 110); FX.accent(n, s.accent || "orange"); RM.trim(n, (s.numberHit || s.from + 0.4) - FX.LEAD, s.to); RM.press(n, "char left", 1.1); RM.gate(n, s.from); }
+    if (s.number) { n = RM.text(s.number, { font: "Semibold", size: 198, track: -60, color: "cream", group: g, maxW: 620 }); RM.place(n, "center", 0, 110); (s.accent ? FX.live : FX.accent)(n, s.accent || "orange"); RM.trim(n, (s.numberHit || s.from + 0.4) - FX.LEAD, s.to); RM.press(n, "char left", 1.1); RM.gate(n, s.from); }
     return g;
 };
 
@@ -235,9 +235,9 @@ FX.hook = function (s) {
 // pills — цветные плашки падают стопкой на каждое слово (до 6)
 FX.pills = function (s) {
     var w = FX.need(s, 2, "от двух до шести слов"), h = FX.hits(s, w.length), g = RM.group("группа", s.x || 540, s.y || 1150, s.from - 0.5, s.to, { breathe: [98.5, 102] }), i, p, t, W, q, n = Math.min(6, w.length), L = [],
-        S = [["#F799A3", "#54081A", -14, 4, -4.4], ["#3370F2", "#081A54", 92, 84, 2.9], ["#1AA8EB", "#05304A", -156, 114, -7.8], ["#FA7A38", "#5C1F05", -34, -69, 2.9], ["#F04724", "#570A03", 176, -112, 13.8], ["#F5B324", "#543605", -64, -146, -11]], Z = [2, 0, 1, 4, 3, 5];
+        S = [["#F799A3", "#54081A", -14, 4, -4.4], ["#3370F2", "#081A54", 92, 84, 2.9], ["#1AA8EB", "#05304A", -156, 114, -7.8], ["#FA7A38", "#5C1F05", -34, -69, 2.9], ["#F04724", "#570A03", 176, -112, 13.8], ["#F5B324", "#543605", -64, -146, -11]], Z = [2, 0, 1, 4, 3, 5], M = [[FX.acc(s), FX.ink(FX.acc(s))], ["#FFFFFF", "#1C1C1E"], ["#1C1C1E", "#FFFFFF"]];
     for (i = 0; i < n; i++) {
-        q = S[i]; t = RM.text(w[i], { font: "Medium", size: 78, track: -30, color: q[1], group: g, shadow: false, maxW: 560 }); W = RM.box(t).w;
+        q = S[i]; if (s.mono) { q[0] = M[i % 3][0]; q[1] = M[i % 3][1]; } t = RM.text(w[i], { font: "Medium", size: 78, track: -30, color: q[1], group: g, shadow: false, maxW: 560 }); W = RM.box(t).w;
         p = RM.rect({ w: W + 124, h: 94, r: 26, color: q[0], x: q[2], y: q[3], group: g, from: Math.max(s.from, h[i] - 0.05), to: s.to, name: "плашка " + w[i], shadow: "small" }); RM.P(p, "rot").setValue(q[4]);
         t.setParentWithJump(p); RM.P(t, "pos").setValue([0, 0]); RM.P(t, "rot").setValue(0); RM.place(t, "center", 0, 27); RM.trim(t, p.inPoint, s.to); RM.press(p, "scale bounce", 0.4); L[i] = [t, p];
     }

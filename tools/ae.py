@@ -182,7 +182,7 @@ def need(r):
 def js(code, **k): return need(run_code(code, **k))
 
 
-LIB = " ".join("$.evalFile(new File(%s));" % jstr(os.path.join(rm.ROOT, "ae", f)) for f in ("core.jsx", "effects.jsx", "modern.jsx", "titles.jsx", "my-effects.jsx", "plan.jsx") if f != "my-effects.jsx" or os.path.exists(os.path.join(rm.ROOT, "ae", f)))
+LIB = " ".join("$.evalFile(new File(%s));" % jstr(os.path.join(rm.ROOT, "ae", f)) for f in ("core.jsx", "effects.jsx", "modern.jsx", "titles.jsx", "vary.jsx", "my-effects.jsx", "plan.jsx") if f != "my-effects.jsx" or os.path.exists(os.path.join(rm.ROOT, "ae", f)))
 FIND = """function __comp(n){ var i, it, a = app.project.activeItem; if (n === null) { if (a instanceof CompItem) return a; throw new Error("в нём не открыта ни одна композиция. Открой двойным щелчком ту, где лежит ролик. Проекта ещё нет, есть только видео — python3 tools/new.py имя --style calm --video файл.mp4"); }
   for (i = 1; i <= app.project.numItems; i++) { it = app.project.item(i); if (it instanceof CompItem && (it.name === n || String(it.id) === String(n))) return it; } throw new Error("нет композиции «" + n + "»"); }
 """
@@ -216,6 +216,13 @@ def idle(pid, H):
     return H[-1][0] - H[0][0] >= 20 and H[-1][1] - H[0][1] < 0.45 * (H[-1][0] - H[0][0])
 
 
+def whole(p):
+    """дописан ли PNG до конца: у целого файла в хвосте стоит IEND"""
+    try:
+        with open(p, "rb") as f: f.seek(-12, 2); return b"IEND" in f.read()
+    except (OSError, ValueError): return False
+
+
 def shots(comp, pairs, res=1, plain=False):
     """кадры композиции: pairs = [(секунда, путь.png)]; plain — фон ровный, на последнем кадре обязаны быть буквы"""
     for t, p in pairs:
@@ -229,7 +236,7 @@ def shots(comp, pairs, res=1, plain=False):
         if time.time() - t0 > 25: t0 = time.time(); print("  снимаю кадры: %d из %d" % (n, len(pairs)), flush=True)
         for _ in range(1500):
             s = os.path.getsize(p) if os.path.exists(p) else 0
-            if s and s == last: break
+            if s and s == last and whole(p): break
             if pid and not s and (not H or time.time() - H[-1][0] > 4) and idle(pid, H): break
             last = s; time.sleep(0.12)
         if not os.path.exists(p): rm.die(TIRED % ("не отдал кадр %.2f с" % t))

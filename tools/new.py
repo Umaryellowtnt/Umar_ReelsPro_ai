@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """new.py — начать ролик: копия композиции человека, речь по словам, планы и пустой план эффектов.
 
-  python3 tools/new.py имя --style calm                      открытая композиция, спокойный стиль
+  python3 tools/new.py имя                                   открытая композиция, стиль wow: один почерк и динамичные перебивки
+  python3 tools/new.py имя --ref ролик.mp4                   человек скинул референс: разобрать его и делать похоже
+  python3 tools/new.py имя --style calm                      человек попросил минимализм
   python3 tools/new.py имя --style dynamic --comp "Ролик 5"  другая композиция
   python3 tools/new.py имя --style calm --video голова.mp4   проекта ещё нет, есть только видео
-Стили: calm (спокойный), dynamic (динамичный). Описание: styles/. Цвет акцента на весь ролик: --accent orange.
+Стили: wow (по умолчанию, берёт лучшее из всех), calm (минимализм), dynamic (динамичный). Описание: styles/. Цвет акцента на весь ролик: --accent orange.
 Дальше можно добавить всё, что понимает words.py: --srt файл.srt, --model large-v3-turbo.
 Композицию человека не меняем: работаем в её копии «имя — монтаж».
 """
 import json, os, re, sys
-import rm, ae, learn, plans, scan, words
+import rm, ae, learn, plans, ref, scan, vary, words
 
 
 def center(v, w, h, dur):
@@ -25,9 +27,10 @@ def center(v, w, h, dur):
 
 def main(a):
     if not a or a[0].startswith("-"): print(__doc__); return
-    rm.ready(); name = a[0]; st = rm.opt(a, "--style"); d = os.path.join(rm.REELS, name)
+    rm.ready(); name = a[0]; st = rm.opt(a, "--style", "wow"); like = rm.opt(a, "--ref"); d = os.path.join(rm.REELS, name)
     if not re.match(r"^[\w\-. а-яА-ЯёЁ]+$", name): rm.die("имя ролика: буквы, цифры, дефис")
-    if st not in ("calm", "dynamic"): rm.die("укажи стиль: --style calm или --style dynamic. Не знаешь какой — спроси человека, показав ему references/README.md")
+    if st not in ("wow", "calm", "dynamic"): rm.die("стили: wow, calm, dynamic. Человек не просил минимализм — бери wow, его можно не указывать")
+    if like and not os.path.exists(os.path.expanduser(like)): rm.die("нет файла референса: " + like)
     if not learn.done(st): rm.die("стиль %s ещё не изучен. Сначала посмотри образец и повтори три эффекта: python3 tools/learn.py %s" % (st, st))
     if os.path.exists(os.path.join(d, "reel.json")): rm.die("ролик «%s» уже начат. Дальше: python3 tools/next.py %s" % (name, name))
     src = rm.opt(a, "--comp"); v = rm.opt(a, "--video"); new = name + " — монтаж"
@@ -44,9 +47,14 @@ def main(a):
     else:
         comp = ae.js("""(function(){ $.evalFile(new File(%s)); var c = SC.comp(%d), i, n = %s, d; for (i = 1; i <= app.project.numItems; i++) if (app.project.item(i) instanceof CompItem && app.project.item(i).name === n) throw new Error("композиция «" + n + "» уже есть: переименуй её или назови ролик иначе");
           d = c.duplicate(); d.name = n; d.openInViewer(); return d.name; })();""" % (ae.jstr(os.path.join(rm.ROOT, "ae", "scan.jsx")), s["id"], ae.jstr(new)))
-    rm.save(os.path.join(d, "scan.json"), s); rm.save(os.path.join(d, "reel.json"), {"name": name, "style": st, "comp": comp, "source": s["comp"], "accent": rm.opt(a, "--accent") or ("red" if st == "dynamic" else "green"), "entry": True, "cuts": [0, s["dur"]], "scenes": []})
+    V = vary.start(name, st); rm.save(os.path.join(d, "scan.json"), s); rm.save(os.path.join(d, "reel.json"), {"name": name, "style": st, "comp": comp, "source": s["comp"], "accent": rm.opt(a, "--accent") or "orange", "entry": True, "cuts": [0, s["dur"]], "scenes": [], "vary": V, "ref": name if like else None})
     print("\nРаботаем в копии «%s», исходная «%s» не тронута\n" % (comp, s["comp"]))
     words.main([name] + [x for x in a[1:]])
+    R = rm.load(os.path.join(d, "reel.json"))
+    if not rm.opt(a, "--accent"): R["accent"] = vary.color(d, V, st); rm.save(os.path.join(d, "reel.json"), R); print("\nцвет ролика: %s — виден на этой съёмке и давно не был. Человек хочет другой — поменяй accent в reel.json" % R["accent"])
+    vary.remember(name, [], R)                                                        # цвет и почерк заняты сразу: ролик, начатый следом, возьмёт другие
+    print("\n" + vary.about(rm.load(os.path.join(d, "reel.json"))))
+    if like: print("\nРеференс человека главнее каталога. Разбираю его:"); ref.main([os.path.expanduser(like), name]); print("Заполни разбор по картинкам. Из него берёшь приёмы, ритм и места текста, слова — из речи человека")
     print("\nДальше: прочитай styles/%s.md и effects/CATALOG.md, впиши сцены в %s, потом python3 tools/next.py %s" % (st, rm.rel(os.path.join(d, "reel.json")), name))
 
 

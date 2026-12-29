@@ -11,7 +11,9 @@ RM.make = function (plan, only) {
         RM.TAG = String(s.id); RM.clear(RM.TAG);
         if (!FX[s.fx] || !/^[a-z0-9]+$/.test(s.fx)) RM.err("сцена " + s.id + ": нет эффекта «" + s.fx + "». Список: effects/CATALOG.md");
         RM.LOG = [];
-        A = null; dy = 0; try { if (s.look) FX.look(s); FX[s.fx](s); dy = RM.avoid(s); if (s.tail) FX.tail(s); if (s.emojiFile) FX.emoji(s); } catch (e) { RM.clear(RM.TAG); throw new Error("сцена " + s.id + " (" + s.fx + "): " + String(e.message || e).replace(/^RM: /, "") + (e.line ? " [" + String(e.fileName || "").replace(/^.*\//, "") + ":" + e.line + "]" : "")); }
+        if (s.move && !RM.MOVES[s.move]) RM.err("сцена " + s.id + ": нет движения «" + s.move + "». Есть: rise, letters, rain, side, wave, squeeze, pop, hop, light, drift");
+        RM.MOVE = s.move || null; RM.MOVEN = [0, 0]; RM.FROM = s.from;
+        A = null; dy = 0; try { if (s.look) FX.look(s); FX[s.fx](s); RM.MOVE = null; RM.layout(s); dy = RM.avoid(s); if (s.tail) FX.tail(s); if (s.emojiFile) FX.emoji(s); } catch (e) { RM.MOVE = null; RM.clear(RM.TAG); throw new Error("сцена " + s.id + " (" + s.fx + "): " + String(e.message || e).replace(/^RM: /, "") + (e.line ? " [" + String(e.fileName || "").replace(/^.*\//, "") + ":" + e.line + "]" : "")); }
         try { A = FX.area(RM.TAG); } catch (e2) {}
         out.push({ id: s.id, fx: s.fx, buttons: RM.LOG.slice(0), moved: Math.round(dy), area: A ? [Math.round(A.x), Math.round(A.y), Math.round(A.r), Math.round(A.b)] : null });
     }
@@ -49,16 +51,12 @@ RM.shade = function (L) {
 };
 // Лицо главнее текста: слова сцены уходят под подбородок, а если снизу нет места — над голову. s.face = [x, y, ширина, высота] в макете 1080×1920
 RM.avoid = function (s) {
-    var A, f = s.face, need, top, dy = 0, i, j, l, p, c = RM.comp, v, e, q, N = ["ADBE Ramp-0001", "ADBE Ramp-0003"]; if (!f || s.y !== undefined) return 0; A = FX.area(RM.TAG); if (!A) return 0;
+    var A, f = s.face, need, top, dy = 0; if (!f || s.y !== undefined) return 0; A = FX.area(RM.TAG); if (!A) return 0;
     need = f[1] + f[3] + 48; if (A.y >= need || A.b <= f[1] || A.r < f[0] + 12 || A.x > f[0] + f[2] - 12) return 0;
     top = f[1] - 0.35 * f[3];                                                         // рамка лица начинается со лба, волосы выше
     if (A.b + need - A.y <= 1600) dy = need - A.y; else if (A.y - (A.b - top + 20) >= 230) dy = -(A.b - top + 20); else if (A.y - (A.b - f[1] + 40) >= 230) dy = -(A.b - f[1] + 40); else dy = Math.max(0, 1600 - A.b);
     if (Math.abs(dy) < 3) return 0;
-    for (i = 1; i <= c.numLayers; i++) {
-        l = c.layer(i); if (l.comment !== "RM|" + RM.TAG) continue;
-        if (l.nullLayer && !l.parent) { p = RM.P(l, "pos"); if (p.numKeys) for (j = 1; j <= p.numKeys; j++) { v = p.keyValue(j); v[1] += dy * RM.K; p.setValueAtKey(j, v); } else { v = p.value; v[1] += dy * RM.K; p.setValue(v); } }
-        e = l instanceof TextLayer ? l.property("ADBE Effect Parade").property("ADBE Ramp") : null; if (e) for (j = 0; j < 2; j++) { q = e.property(N[j]); v = q.value; q.setValue([v[0], v[1] + dy * RM.K]); }     // градиент живёт в пикселях композиции
-    }
+    RM.nudge(RM.TAG, 0, dy);
     return dy;
 };
 // Вставки на весь кадр лежат под всеми остальными сценами, но над слоями человека

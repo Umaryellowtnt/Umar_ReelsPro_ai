@@ -31,7 +31,7 @@ def reel_dir(name):
     for d in (name, os.path.join(REELS, name)):
         if os.path.exists(os.path.join(d, "reel.json")): return os.path.abspath(d)
     have = sorted(os.listdir(REELS)) if os.path.isdir(REELS) else []
-    die("нет ролика «%s». Есть: %s. Новый: python3 tools/new.py имя --style calm" % (name, ", ".join(x for x in have if not x.startswith(".")) or "пока ни одного"))
+    die("нет ролика «%s». Есть: %s. Новый: python3 tools/new.py имя" % (name, ", ".join(x for x in have if not x.startswith(".")) or "пока ни одного"))
 
 
 def has_speech(model="small"):

@@ -119,7 +119,7 @@ RM.text = function (s, o) {
     if (!o.group) { RM.P(l, "scale").setValue([100 * RM.K, 100 * RM.K]); RM.P(l, "pos").setValue(RM.pt(o.x || 0, o.y || 0)); }
     if (o.opacity !== undefined) RM.P(l, "op").setValue(o.opacity);
     if (o.from !== undefined) RM.trim(l, o.from, o.to);
-    if (o.shadow !== false) RM.shadow(l, o.shadow || "soft");
+    if (o.shadow !== false) RM.shadow(l, RM.vivid(o.color || "cream") ? "accent" : o.shadow || "soft");
     l.label = 1; return l;
 };
 // Секрет плотной типографики: буквы сжаты (−40), а пробел шире (+45), иначе слова слипаются. Работает с AE 24.3, в старых просто пропускается
@@ -149,8 +149,9 @@ RM.fit = function (l, maxW) {
 RM.size = function (l) { return RM.doc(l).fontSize; };
 RM.setSize = function (l, v) { var D = l.property("ADBE Text Properties").property("ADBE Text Document"), d = D.value; d.fontSize = v; D.setValue(d); return l; };
 // Верх строчных букв слова в координатах группы: на него садится мелкая строка. ЗАГЛАВНЫЕ — берём верх рамки
+RM.pos = function (l) { return RM.P(l, "pos").valueAtTime(Math.max(l.inPoint, l.outPoint - 0.02), true); };       // где слово встанет в итоге: без отскока и доезда
 RM.xTop = function (l) {
-    var s = RM.doc(l).text, y = RM.P(l, "pos").value[1] - RM.P(l, "anchor").value[1], up = s === s.toUpperCase() && s !== s.toLowerCase();
+    var s = RM.doc(l).text, y = RM.pos(l)[1] - RM.P(l, "anchor").value[1], up = s === s.toUpperCase() && s !== s.toLowerCase();
     return up ? y + RM.box(l).y : y - 0.53 * RM.size(l);
 };
 // Поставить видимый левый край / центр / правый край рамки в точку x (от группы). Возвращает рамку в координатах группы
@@ -165,14 +166,16 @@ RM.center = function (l) {
     n = [b.x + b.w / 2, b.y + b.h / 2]; a.setValue(n); p.setValue([v[0] + n[0] - o[0], v[1] + n[1] - o[1]]); return l;
 };
 RM.compBox = function (l, at) {                                                       // рамка слоя в пикселях композиции (группа без поворота)
-    var b = RM.box(l, at), p = RM.P(l, "pos").valueAtTime(l.inPoint, true), a = RM.P(l, "anchor").value, k = 1, gx = 0, gy = 0;
+    var b = RM.box(l, at), p = RM.pos(l), a = RM.P(l, "anchor").value, k = 1, gx = 0, gy = 0;
     if (l.parent) { k = RM.P(l.parent, "scale").valueAtTime(l.inPoint, true)[0] / 100; gx = RM.P(l.parent, "pos").valueAtTime(l.inPoint, true)[0]; gy = RM.P(l.parent, "pos").valueAtTime(l.inPoint, true)[1]; } else { k = 1; b.x *= RM.K; b.y *= RM.K; b.w *= RM.K; b.h *= RM.K; }
     return { x: gx + (p[0] + b.x - a[0]) * k, y: gy + (p[1] + b.y - a[1]) * k, w: b.w * k, h: b.h * k };
 };
 
 // ───────── вид: тень и градиент ─────────
 // На тексте эффекты считаются в пикселях композиции, поэтому домножаем на K сами
-RM.SHADOWS = { soft: [38, 135, 8, 140], tight: [38, 135, 4, 70], dyn: [28, 135, 0, 46], small: [42, 135, 0, 26], strong: [60, 135, 0, 30] };   // прозрачность 0–255: тени еле видны
+RM.SHADOWS = { accent: [200, 135, 12, 50], soft: [38, 135, 8, 140], tight: [38, 135, 4, 70], dyn: [28, 135, 0, 46], small: [42, 135, 0, 26], strong: [60, 135, 0, 30] };   // прозрачность 0–255: тени еле видны
+RM.vivid = function (c) { c = RM.hex(c); var a = Math.max(c[0], c[1], c[2]), b = Math.min(c[0], c[1], c[2]); return a > 0.35 && (a - b) / a > 0.45; };       // цветное слово: ему нужна плотная тень, иначе на съёмке тонет
+RM.firm = function (l) { var e = l.property("ADBE Effect Parade").property("ADBE Drop Shadow"), s = RM.SHADOWS.accent, N = [2, 3, 4, 5], i; if (e) for (i = 0; i < 4; i++) e.property("ADBE Drop Shadow-000" + N[i]).setValue(s[i] * (i > 1 ? RM.K : 1)); return l; };
 RM.shadow = function (l, kind) {
     var s = RM.SHADOWS[kind] || RM.SHADOWS.soft, k = l instanceof TextLayer || l instanceof ShapeLayer ? RM.K : 1, e = l.property("ADBE Effect Parade").addProperty("ADBE Drop Shadow");
     e.property("ADBE Drop Shadow-0001").setValue([0, 0, 0]); e.property("ADBE Drop Shadow-0002").setValue(s[0]); e.property("ADBE Drop Shadow-0003").setValue(s[1]);
@@ -185,6 +188,7 @@ RM.gradient = function (l, c1, c2, from, to) {
     e.property("ADBE Ramp-0001").setValue([b.x + b.w * from[0], b.y + b.h * from[1]]); e.property("ADBE Ramp-0002").setValue(RM.hex(c1));
     e.property("ADBE Ramp-0003").setValue([b.x + b.w * to[0], b.y + b.h * to[1]]); e.property("ADBE Ramp-0004").setValue(RM.hex(c2));
     if (i > 1) E.property(i).moveTo(1);
+    if (RM.vivid(c1)) RM.firm(l);
     return l;
 };
 
@@ -312,6 +316,7 @@ RM.press = function (l, name, dur, mode) {
     var S = RM.umarbek(), c = RM.comp, i, n0, r0 = 0, R, go, v, ok = false, bounce = /bounce/.test(name), z0 = bounce ? RM.P(l, "scale").value : null;
     if (!S.B[name]) RM.err("нет такой кнопки: " + name + ". Есть: " + RM.BUTTONS.join(", "));
     if (mode === "out") return RM.pressOut(l, name, dur);
+    if (RM.MOVE && !bounce && l instanceof TextLayer) return RM.moved(l, name, dur);
     if (l instanceof TextLayer) n0 = RM.animators(l).numProperties;
     if (bounce) { R = RM.P(l, "rot"); r0 = R.value; }                                 // кнопка обнуляет наклон — вернём его после нажатия
     for (go = 0; go < 5 && !ok; go++) {                                               // панель изредка пропускает нажатие: проверяем и жмём ещё раз
@@ -341,7 +346,7 @@ RM.OUTDIR = { up: "down", down: "up", left: "right", right: "left" };
 RM.pressOut = function (l, name, dur) {
     var A = RM.animators(l), had = A.numProperties, back = [], i, a, s, m = l.property("ADBE Marker"), t = l.outPoint - dur, from, to, k, ev, inKey = null;
     for (i = 1; i <= m.numKeys; i++) if (m.keyValue(i).comment === "In") inKey = m.keyTime(i);
-    RM.press(l, name, dur, "in");
+    k = RM.MOVE; RM.MOVE = null; try { RM.press(l, name, dur, "in"); } finally { RM.MOVE = k; }
     a = RM.animators(l).property(RM.animators(l).numProperties); a.name = "UmarbekScript_Out";
     s = a.property("ADBE Text Selectors").property(1).property("ADBE Text Percent Offset");
     from = name === "1by1" ? 100 : 100; to = name === "1by1" ? 0 : -100;
