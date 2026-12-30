@@ -173,8 +173,8 @@ RM.compBox = function (l, at) {                                                 
 
 // ───────── вид: тень и градиент ─────────
 // На тексте эффекты считаются в пикселях композиции, поэтому домножаем на K сами
-RM.SHADOWS = { accent: [200, 135, 12, 50], soft: [38, 135, 8, 140], tight: [38, 135, 4, 70], dyn: [28, 135, 0, 46], small: [42, 135, 0, 26], strong: [60, 135, 0, 30] };   // прозрачность 0–255: тени еле видны
-RM.vivid = function (c) { c = RM.hex(c); var a = Math.max(c[0], c[1], c[2]), b = Math.min(c[0], c[1], c[2]); return a > 0.35 && (a - b) / a > 0.45; };       // цветное слово: ему нужна плотная тень, иначе на съёмке тонет
+RM.SHADOWS = { accent: [100, 135, 5, 150], soft: [38, 135, 8, 140], tight: [38, 135, 4, 70], dyn: [28, 135, 0, 46], small: [42, 135, 0, 26], strong: [60, 135, 0, 30] };   // прозрачность 0–255: тени еле видны
+RM.vivid = function (c) { c = RM.hex(c); var a = Math.max(c[0], c[1], c[2]), b = Math.min(c[0], c[1], c[2]); return a > 0.35 && (a - b) / a > 0.45; };       // цветное слово: тень заметнее, чем на белом, но мягкая и почти без сдвига
 RM.firm = function (l) { var e = l.property("ADBE Effect Parade").property("ADBE Drop Shadow"), s = RM.SHADOWS.accent, N = [2, 3, 4, 5], i; if (e) for (i = 0; i < 4; i++) e.property("ADBE Drop Shadow-000" + N[i]).setValue(s[i] * (i > 1 ? RM.K : 1)); return l; };
 RM.shadow = function (l, kind) {
     var s = RM.SHADOWS[kind] || RM.SHADOWS.soft, k = l instanceof TextLayer || l instanceof ShapeLayer ? RM.K : 1, e = l.property("ADBE Effect Parade").addProperty("ADBE Drop Shadow");
